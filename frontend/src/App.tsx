@@ -772,8 +772,10 @@ export default function App() {
 
       <main className="main-viewport login-viewport" style={{justifyContent:'center'}}>
         {showRecovery ? (
-          <div className="cyber-card recovery-card" style={{maxWidth:500,margin:'0 auto'}}>
-            <div className="header-icon-box"><ShieldCheck className="w-7 h-7"/></div>
+          <div className="cyber-card recovery-card" style={{maxWidth:500,margin:'0 auto', gap:20, backgroundColor: '#364857', border: '1px solid #4a5568'}}>
+            <div className="header-icon-box" style={{width:72,height:72,borderRadius:20}}>
+              <ShieldCheck className="w-7 h-7"/>
+            </div>
             <div>
               <h1 className="recovery-title">Révoquer une identité</h1>
               <p className="recovery-description">
@@ -808,7 +810,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-        <div className="cyber-card" style={{maxWidth:480,margin:'0 auto',textAlign:'center', backgroundColor: '#7c7777', alignItems:'center',padding:'40px 32px'}}>
+        <div className="cyber-card" style={{maxWidth:480,margin:'0 auto',textAlign:'center', backgroundColor: '#364857', alignItems:'center',padding:'40px 32px'}}>
           <div className="header-icon-box" style={{width:72,height:72,borderRadius:20}}>
             <Lock className="w-8 h-8" />
           </div>
@@ -816,11 +818,11 @@ export default function App() {
             <h1 style={{fontSize:'1.85rem',fontWeight:900,marginBottom:6}}>
               Accès <span style={{color:'#25A86A'}}>Sécurisé</span>
             </h1>
-            <p style={{color:'#132036',fontSize:'0.9rem'}}>
+            <p style={{color:'#ecf0f5',fontSize:'1.2rem'}}>
               Identifiez-vous pour déverrouiller votre espace cryptographique personnel.
             </p>
           </div>
-          <form onSubmit={handleLogin} style={{width:'100%',display:'flex',flexDirection:'column',gap:12}}>
+          <form onSubmit={handleLogin} style={{width:'100%',display:'flex',flexDirection:'column',gap:22}}>
             <input
               type="text"
               placeholder="Nom d'utilisateur"
@@ -836,16 +838,16 @@ export default function App() {
               onChange={e => setLoginPass(e.target.value)}
               className="cyber-input"
             />
-            {loginError && <p style={{color:'#F87171',fontSize:'0.82rem'}}>{loginError}</p>}
+            {loginError && <p style={{color:'#f8f4f4',fontSize:'0.7rem'}}>{loginError}</p>}
             <button type="submit" className="btn-primary-neon">
               <Unlock className="w-5 h-5" /> Déverrouiller votre espace
             </button>
             <button type="button" className="login-recovery-button" onClick={openRecoverySpace}>
-              J’ai perdu mon nom ou ma phrase secrète
+              J’ai oublié mon nom ou ma phrase secrète
             </button>
           </form>
           {recoveryNotice && <p className="recovery-notice" role="status">{recoveryNotice}</p>}
-          <div style={{display:'flex',gap:20,fontSize:'0.78rem',color:'#020913',flexWrap:'wrap',justifyContent:'center'}}>
+          <div style={{display:'flex',gap:30,fontSize:'0.9rem',color:'#f5f8fc',flexWrap:'wrap',justifyContent:'center'}}>
             <span><ShieldCheck className="w-3.5 h-3.5 inline text-[#25A86A] mr-1"/>Sécurité maximale</span>
             {/* <span><ServerOff  className="w-3.5 h-3.5 inline text-[#F2C94C] mr-1"/>Zero-knowledge</span> */}
             <span><Zap        className="w-3.5 h-3.5 inline text-[#25A86A] mr-1"/>Accès rapide</span>

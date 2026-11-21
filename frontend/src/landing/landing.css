@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Times+New+Roman:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
    Page d'accueil FASOLOCK — styles isolés sous .fl-landing
@@ -27,7 +27,7 @@
   --fl-ink: #0A2A1A;
   --fl-muted: #374151;
   --fl-header-h: 76px;
-  --fl-sans: 'Poppins', 'Segoe UI', system-ui, sans-serif;
+  --fl-sans: 'Times New Roman', 'Segoe UI', system-ui, sans-serif;
   display: block;
   width: 100%;
   min-height: 100vh;
