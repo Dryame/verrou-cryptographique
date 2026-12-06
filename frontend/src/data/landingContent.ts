@@ -93,10 +93,32 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
   }
 ];
 
-export const SOVEREIGNTY_HIGHLIGHTS: readonly string[] = [
-  'Génération et stockage local des clés privées',
-  'Vérification d’identité par code SAS et empreinte publique',
-  'Révocation autonome grâce au code de récupération hors ligne'
+export interface SovereigntyHighlight {
+  id: string;
+  label: string;
+  href: string;
+  icon: 'key' | 'shield' | 'refresh';
+}
+
+export const SOVEREIGNTY_HIGHLIGHTS: readonly SovereigntyHighlight[] = [
+  {
+    id: 'local-keys',
+    label: 'Génération et stockage local des clés privées',
+    href: '#fonctionnalites',
+    icon: 'key'
+  },
+  {
+    id: 'sas-verification',
+    label: 'Vérification d’identité par code SAS et empreinte publique',
+    href: '#comment-ca-marche',
+    icon: 'shield'
+  },
+  {
+    id: 'offline-recovery',
+    label: 'Révocation autonome grâce au code de récupération hors ligne',
+    href: '#faq',
+    icon: 'refresh'
+  }
 ];
 
 export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
