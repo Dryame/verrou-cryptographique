@@ -173,11 +173,11 @@ export function WorkspaceTabShell({
       <aside className="ws-sidebar" aria-label="Menu latéral de l’espace">
         <div className="ws-sidebar-brand">
           <FasoLockLogo inverted />
-          <p>Sécurité. Confiance. Souveraineté.</p>
         </div>
 
         <nav className="ws-sidebar-nav">
           <div className="ws-sidebar-group">
+            <span className="ws-sidebar-section-label">Espace cryptographique</span>
             {mainItems.map(item => {
               const isActive = tab === item.id;
               return (
@@ -188,7 +188,7 @@ export function WorkspaceTabShell({
                   className={`ws-sidebar-item${isActive ? ' active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <span className="ws-sidebar-item-icon">{renderTabIcon(item.id, 'w-5 h-5')}</span>
+                  <span className="ws-sidebar-item-icon">{renderTabIcon(item.id, 'w-4 h-4')}</span>
                   <span className="ws-sidebar-item-label">{item.label}</span>
                   {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
                 </button>
@@ -199,6 +199,7 @@ export function WorkspaceTabShell({
           <div className="ws-sidebar-divider" aria-hidden="true" />
 
           <div className="ws-sidebar-group">
+            <span className="ws-sidebar-section-label">Système & aide</span>
             {utilityItems.map(item => {
               const isActive = tab === item.id;
               return (
@@ -209,7 +210,7 @@ export function WorkspaceTabShell({
                   className={`ws-sidebar-item${isActive ? ' active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <span className="ws-sidebar-item-icon">{renderTabIcon(item.id, 'w-5 h-5')}</span>
+                  <span className="ws-sidebar-item-icon">{renderTabIcon(item.id, 'w-4 h-4')}</span>
                   <span className="ws-sidebar-item-label">{item.label}</span>
                   {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
                 </button>

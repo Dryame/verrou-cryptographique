@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { AppFooter, FasoLockLogo, ShareOptions } from './components/BrandChrome';
 import { HomePage } from './components/HomePage';
-import { WorkspaceTabShell, type WorkspaceTabId } from './components/WorkspaceLayout';
+import { WORKSPACE_TAB_CONFIG, WorkspaceTabShell, type WorkspaceTabId } from './components/WorkspaceLayout';
 import { publicAsset } from './data/landingContent';
 import {
   chiffrerMessage,
@@ -843,7 +843,12 @@ export default function App() {
     <div className="verrou-app">
       <header className="ws-navbar">
         <div className="ws-navbar-inner">
-          <FasoLockLogo inverted />
+          <div className="ws-navbar-context">
+            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+            <span>Espace sécurisé</span>
+            <span className="ws-navbar-sep" aria-hidden="true">·</span>
+            <strong>{WORKSPACE_TAB_CONFIG[activeTab].navLabel}</strong>
+          </div>
 
           <div className="ws-user-actions">
             <button

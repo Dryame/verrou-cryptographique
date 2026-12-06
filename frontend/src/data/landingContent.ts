@@ -42,7 +42,7 @@ export interface ContactChannel {
   label: string;
   value: string;
   href?: string;
-  icon: 'map' | 'phone' | 'mail';
+  icon: 'map' | 'phone' | 'mail' | 'linkedin';
 }
 
 export interface FooterLink {
@@ -50,7 +50,7 @@ export interface FooterLink {
   href: string;
 }
 
-export const CONTACT_SUPPORT_EMAIL = 'yamidrissa@epo.gov.bf';
+export const CONTACT_SUPPORT_EMAIL = 'yameogoid.99@gmail.com';
 
 export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
   {
@@ -198,8 +198,8 @@ export const CONTACT_CHANNELS: readonly ContactChannel[] = [
   {
     id: 'phone',
     label: 'Téléphone',
-    value: '+226 656 071 71',
-    href: 'tel:+22665607171',
+    value: '0022605818959',
+    href: 'tel:0022605818959',
     icon: 'phone'
   },
   {
@@ -208,6 +208,13 @@ export const CONTACT_CHANNELS: readonly ContactChannel[] = [
     value: CONTACT_SUPPORT_EMAIL,
     href: `mailto:${CONTACT_SUPPORT_EMAIL}`,
     icon: 'mail'
+  },
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    value: 'www.linkedin.com/in/yameogo-idrissa',
+    href: 'https://www.linkedin.com/in/yameogo-idrissa',
+    icon: 'linkedin'
   }
 ];
 

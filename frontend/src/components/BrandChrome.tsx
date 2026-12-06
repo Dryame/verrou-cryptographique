@@ -1,31 +1,54 @@
+import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { FOOTER_RESOURCE_LINKS } from '../data/landingContent';
+import { FOOTER_RESOURCE_LINKS, publicAsset } from '../data/landingContent';
+
+const LOGO_CANDIDATES = [
+  '/assets/aistudio/Logo_87a41d28.png',
+  publicAsset('images/Logo.png'),
+  publicAsset('Logo.png')
+] as const;
 
 export function FasoLockLogo({ inverted = false }: { inverted?: boolean }) {
+  const [srcIndex, setSrcIndex] = useState(0);
+  const currentSrc = LOGO_CANDIDATES[srcIndex];
+
   return (
     <span className={`faso-logo ${inverted ? 'is-inverted' : ''}`}>
-      <span className="faso-logo-mark" aria-hidden="true">
-        <svg viewBox="0 0 36 40" fill="none">
-          <path
-            d="M18 2L4 8.2V19.1C4 28.4 9.9 36.1 18 38.5C26.1 36.1 32 28.4 32 19.1V8.2L18 2Z"
-            fill="#0A4526"
-            stroke="#F2B705"
-            strokeWidth="2.4"
-          />
-          <rect x="12.5" y="17.5" width="11" height="9" rx="2" fill="#F2B705" />
-          <path
-            d="M14.5 17.5V14.8C14.5 12.9 16.1 11.4 18 11.4C19.9 11.4 21.5 12.9 21.5 14.8V17.5"
-            stroke="#F2B705"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <circle cx="18" cy="21.8" r="1.35" fill="#0A4526" />
-        </svg>
-      </span>
-      <span className="faso-logo-wordmark">
-        <span className="faso-word-faso">FASO</span>
-        <span className="faso-word-lock">LOCK</span>
-      </span>
+      {currentSrc ? (
+        <img
+          src={currentSrc}
+          alt="FASOLOCK — Sécurité. Confiance. Souveraineté."
+          className="faso-logo-img"
+          onError={() => {
+            setSrcIndex(prev => prev + 1);
+          }}
+        />
+      ) : (
+        <>
+          <span className="faso-logo-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 40" fill="none">
+              <path
+                d="M18 2L4 8.2V19.1C4 28.4 9.9 36.1 18 38.5C26.1 36.1 32 28.4 32 19.1V8.2L18 2Z"
+                fill="#0A4526"
+                stroke="#F2B705"
+                strokeWidth="2.4"
+              />
+              <rect x="12.5" y="17.5" width="11" height="9" rx="2" fill="#F2B705" />
+              <path
+                d="M14.5 17.5V14.8C14.5 12.9 16.1 11.4 18 11.4C19.9 11.4 21.5 12.9 21.5 14.8V17.5"
+                stroke="#F2B705"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+              <circle cx="18" cy="21.8" r="1.35" fill="#0A4526" />
+            </svg>
+          </span>
+          <span className="faso-logo-wordmark">
+            <span className="faso-word-faso">FASO</span>
+            <span className="faso-word-lock">LOCK</span>
+          </span>
+        </>
+      )}
     </span>
   );
 }
@@ -42,14 +65,12 @@ export function AppFooter() {
         </a>
 
         <nav className="footer-reference-links" aria-label="Ressources">
-          <h2>Ressources</h2>
           {FOOTER_RESOURCE_LINKS.map(link => (
             <a key={link.href + link.label} href={link.href}>{link.label}</a>
           ))}
         </nav>
 
         <div className="footer-reference-social">
-          <h2>Suivez-nous</h2>
           <div className="footer-social-icons" aria-label="Réseaux sociaux">
             <span title="Facebook" aria-label="Facebook">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -66,24 +87,23 @@ export function AppFooter() {
                 <path d="M23 7.1a3 3 0 0 0-2.1-2.2C19 4.4 12 4.4 12 4.4s-7 0-8.9.5A3 3 0 0 0 1 7.1a31 31 0 0 0-.5 4.9 31 31 0 0 0 .5 4.9 3 3 0 0 0 2.1 2.2c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.2 31 31 0 0 0 .5-4.9 31 31 0 0 0-.5-4.9ZM9.7 15.4V8.6l5.9 3.4-5.9 3.4Z" />
               </svg>
             </span>
-            <span title="LinkedIn" aria-label="LinkedIn">
+            <a
+              href="https://www.linkedin.com/in/yameogo-idrissa"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="LinkedIn — Idrissa Yameogo"
+              aria-label="LinkedIn"
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5.2 3.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6ZM3.7 8.5h3v11h-3v-11Zm4.9 0h2.9V10h.1a3.2 3.2 0 0 1 2.9-1.7c3.1 0 3.7 2 3.7 4.6v6.6h-3v-5.9c0-1.4 0-3.1-1.9-3.1s-2.1 1.5-2.1 3v6h-3v-11Z" />
               </svg>
-            </span>
+            </a>
           </div>
         </div>
 
-        <div className="footer-reference-mission">
-          <p>
-            Ensemble pour une<br />
-            <strong>souveraineté numérique forte</strong>
-          </p>
+        <div className="footer-reference-bottom">
+          <p>© 2026 FASOLOCK · <span>Burkina Faso</span></p>
         </div>
-      </div>
-
-      <div className="footer-reference-bottom">
-        <p>© 2026 FASOLOCK. Tous droits réservés. <span>Burkina Faso</span></p>
       </div>
     </footer>
   );
