@@ -1,32 +1,26 @@
 <!doctype html>
 <html lang="fr">
   <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 ws://localhost:5173 ws://127.0.0.1:5173; object-src 'none';" />
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fasolock</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <title>FASOLOCK — Souveraineté numérique</title>
+    <meta name="description" content="Application open source de messagerie et de registre d'identités de bout en bout (E2EE) basée sur une architecture zero-knowledge." />
+    <meta property="og:title" content="FASOLOCK — Souveraineté numérique" />
+    <meta property="og:description" content="Application open source de messagerie et de registre d'identités de bout en bout (E2EE) basée sur une architecture zero-knowledge." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <style>
-      :root {
-        --bg-main: #030712;
-        --card-bg: rgba(11, 20, 36, 0.92);
-        --green-neon: #00E676;
-        --green-glow: rgba(0, 230, 118, 0.4);
-        --yellow-gold: #F59E0B;
-        --text-white: #FFFFFF;
-        --text-gray: #94A3B8;
-        --border-green: rgba(0, 230, 118, 0.25);
-      }
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      body, html, #root {
+      html, body, #root {
         width: 100%;
         min-height: 100vh;
-        background-color: var(--bg-main);
-        color: var(--text-white);
-        font-family: 'Plus Jakarta Sans', sans-serif;
+        background-color: #f5f7f6;
+        color: #0f2419;
+        font-family: 'Manrope', system-ui, -apple-system, sans-serif;
       }
     </style>
   </head>
