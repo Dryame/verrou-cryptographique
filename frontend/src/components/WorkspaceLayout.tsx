@@ -10,6 +10,7 @@ import {
   Unlock,
   Users
 } from 'lucide-react';
+import { publicAsset } from '../data/landingContent';
 
 export type WorkspaceTabId = 'chiffrer' | 'dechiffrer' | 'contacts' | 'coffre';
 
@@ -32,7 +33,7 @@ interface WorkspaceTabConfig {
 export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = {
   chiffrer: {
     id: 'chiffrer',
-    imagePath: '/images/chiffrement.png',
+    imagePath: publicAsset('images/chiffrement.png'),
     sideKicker: 'Chiffrement de bout en bout',
     sideTitleLine1: 'Vos messages,',
     sideTitleLine2: 'votre confidentialité',
@@ -53,7 +54,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
   },
   dechiffrer: {
     id: 'dechiffrer',
-    imagePath: '/images/dechiffrement.png',
+    imagePath: publicAsset('images/dechiffrement.png'),
     sideKicker: 'Vérification et ouverture',
     sideTitleLine1: 'Déchiffrement',
     sideTitleLine2: 'Instantané et Sécurisé',
@@ -74,7 +75,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
   },
   contacts: {
     id: 'contacts',
-    imagePath: '/images/contacts.png',
+    imagePath: publicAsset('images/contacts.png'),
     sideKicker: 'Annuaire de confiance',
     sideTitleLine1: 'Gérez en toute sérénité',
     sideTitleLine2: 'vos contacts vérifiés',
@@ -95,7 +96,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
   },
   coffre: {
     id: 'coffre',
-    imagePath: '/images/coffre.png',
+    imagePath: publicAsset('images/coffre.png'),
     sideKicker: 'Stockage local chiffré',
     sideTitleLine1: 'Votre coffre',
     sideTitleLine2: 'd’archives sécurisé',

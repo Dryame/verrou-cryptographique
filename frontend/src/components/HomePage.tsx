@@ -22,6 +22,7 @@ import {
   FAQ_ENTRIES,
   SOVEREIGNTY_HIGHLIGHTS,
   WORKFLOW_STEPS,
+  publicAsset,
   type ContactChannel,
   type PillarIconKey
 } from '../data/landingContent';
@@ -64,7 +65,7 @@ function handleImageFallback(event: React.SyntheticEvent<HTMLImageElement>) {
   const target = event.currentTarget;
   if (!target.dataset.fallbackApplied) {
     target.dataset.fallbackApplied = '1';
-    target.src = '/images/accueil.png';
+    target.src = publicAsset('images/accueil.png');
   }
 }
 
@@ -152,7 +153,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
 
             <div className="fl-hero-media">
               <img
-                src="/images/profil.png"
+                src={publicAsset("images/profil.png")}
                 alt="Bouclier et cadenas cryptographique FASOLOCK au Burkina Faso"
                 referrerPolicy="no-referrer"
                 onError={handleImageFallback}
@@ -205,7 +206,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <div className="fl-sovereignty-shell fl-showcase-grid">
               <div className="fl-showcase-image-frame">
                 <img
-                  src="/images/chiffrement.png"
+                  src={publicAsset("images/chiffrement.png")}
                   alt="Coffre et clé cryptographique souveraine FASOLOCK"
                   referrerPolicy="no-referrer"
                   onError={handleImageFallback}
