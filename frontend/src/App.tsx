@@ -3,12 +3,15 @@ import {
   Lock, Unlock, Users, Archive, Copy,
   UploadCloud, Share2, UserPlus, ChevronRight, ChevronDown, Download,
   ShieldCheck, Zap, LogOut, User,
-  Eye, EyeOff, Trash2, X, Menu,
-  CheckCircle2, Mail, MailOpen
+  Eye, EyeOff, Trash2, X,
+  CheckCircle2, Mail, MailOpen,
+  MessageSquare, Settings, HelpCircle, KeyRound,
+  Camera, CheckCheck, FileText, Image as ImageIcon, Search, ExternalLink
 } from 'lucide-react';
 import { AppFooter, FasoLockLogo, ShareOptions } from './components/BrandChrome';
 import { HomePage } from './components/HomePage';
-import { WorkspaceTabShell } from './components/WorkspaceLayout';
+import { WorkspaceTabShell, type WorkspaceTabId } from './components/WorkspaceLayout';
+import { publicAsset } from './data/landingContent';
 import {
   chiffrerMessage,
   chiffrerDonnees,
@@ -56,14 +59,93 @@ const FILE_MAGIC = new TextEncoder().encode('VERROU-FILE-1\0');
 interface FichierPrevisualisable {
   name: string;
   mimeType: string;
+  sizeBytes: number;
   url: string;
+  dataUrl: string;
+  textContent?: string;
 }
 
-function getPreviewKind(file: Pick<FichierPrevisualisable, 'name' | 'mimeType'>): 'pdf' | 'image' | null {
-  if (file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
-  if (file.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/i.test(file.name)) return 'image';
-  return null;
+type PreviewKind = 'pdf' | 'image' | 'text' | 'document';
+
+function inferMimeType(fileName: string, providedMime?: string): string {
+  const cleaned = providedMime?.trim().toLowerCase() ?? '';
+  if (cleaned && cleaned !== 'application/octet-stream') return cleaned;
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.txt') || lower.endsWith('.log') || lower.endsWith('.md')) return 'text/plain';
+  if (lower.endsWith('.csv')) return 'text/csv';
+  if (lower.endsWith('.json')) return 'application/json';
+  if (lower.endsWith('.doc')) return 'application/msword';
+  if (lower.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  return cleaned || 'application/octet-stream';
 }
+
+function getPreviewKind(file: Pick<FichierPrevisualisable, 'name' | 'mimeType'>): PreviewKind {
+  const mime = inferMimeType(file.name, file.mimeType);
+  if (mime === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
+  if (mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name)) return 'image';
+  if (mime.startsWith('text/') || mime === 'application/json' || /\.(txt|md|csv|json|log)$/i.test(file.name)) return 'text';
+  return 'document';
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+}
+
+function bytesToDataUrl(bytes: Uint8Array, mimeType: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const buffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(buffer).set(bytes);
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Impossible de lire les données du fichier.'));
+    reader.readAsDataURL(new Blob([buffer], { type: mimeType }));
+  });
+}
+
+function resizeProfilePhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Impossible de lire l’image sélectionnée.'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Format d’image non reconnu.'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error('Ce fichier image ne peut pas être affiché.'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(src);
+          return;
+        }
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.86));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+const PROFILE_PHOTO_KEY_PREFIX = 'fasolock_profile_photo_';
 
 async function emballerFichier(file: File, message: string): Promise<Uint8Array> {
   const metadata = new TextEncoder().encode(JSON.stringify({
@@ -132,10 +214,12 @@ export default function App() {
   const [isUnlocked,      setIsUnlocked]      = useState(false);
   const [showHome, setShowHome] = useState(true);
   const [showRecovery, setShowRecovery] = useState(false);
-  const [activeTab,       setActiveTab]        = useState<'chiffrer'|'dechiffrer'|'contacts'|'coffre'>('chiffrer');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeTab,       setActiveTab]        = useState<WorkspaceTabId>('chiffrer');
   const [sessionUsername, setSessionUsername]  = useState('');
   const [profil, setProfil] = useState<ProfilLocal | null>(null);
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [profilePhotoNotice, setProfilePhotoNotice] = useState('');
+  const profilePhotoInput = useRef<HTMLInputElement>(null);
   const [publicCard, setPublicCard] = useState('');
   const [loginUser,       setLoginUser]        = useState('');
   const [loginPass,       setLoginPass]        = useState('');
@@ -148,6 +232,7 @@ export default function App() {
   const [isRevokingIdentity, setIsRevokingIdentity] = useState(false);
 
   const [contacts,       setContacts]       = useState<Contact[]>([]);
+  const [contactSearch,  setContactSearch]  = useState('');
   const [showAddContact, setShowAddContact]  = useState(false);
   const [contactName,    setContactName]    = useState('');
   const [contactKey,     setContactKey]     = useState('');
@@ -156,7 +241,9 @@ export default function App() {
   const [selectedRecipient, setSelectedRecipient] = useState('');
   const [selectedSender, setSelectedSender] = useState('');
   const [attachedFile,      setAttachedFile]      = useState<File|null>(null);
+  const [attachedPreviewUrl, setAttachedPreviewUrl] = useState<string>('');
   const [cipherOutput,      setCipherOutput]      = useState('');
+  const [lastEncryptedRecipient, setLastEncryptedRecipient] = useState('');
   const [encryptedAttachment, setEncryptedAttachment] = useState<{ name: string; url: string } | null>(null);
   const [showCipherShare, setShowCipherShare] = useState(false);
   const [showCiphertext, setShowCiphertext] = useState(false);
@@ -169,6 +256,7 @@ export default function App() {
   const [decryptedText,  setDecryptedText]  = useState<string|null>(null);
   const [decryptedCiphertext, setDecryptedCiphertext] = useState('');
   const [decryptedFile, setDecryptedFile] = useState<FichierPrevisualisable | null>(null);
+  const decryptedBlobUrlRef = useRef<string | null>(null);
   const [isSavingVaultEntry, setIsSavingVaultEntry] = useState(false);
   const [vaultEntries, setVaultEntries] = useState<VaultEntry[]>([]);
   const [vaultNotice, setVaultNotice] = useState('');
@@ -181,7 +269,16 @@ export default function App() {
 
   useEffect(() => {
     const identityFingerprint = profil?.empreinte;
-    if (!isUnlocked || !identityFingerprint) return;
+    if (!isUnlocked || !identityFingerprint) {
+      setProfilePhoto(null);
+      return;
+    }
+    try {
+      const savedPhoto = localStorage.getItem(`${PROFILE_PHOTO_KEY_PREFIX}${identityFingerprint}`);
+      setProfilePhoto(savedPhoto || null);
+    } catch {
+      setProfilePhoto(null);
+    }
     let cancelled = false;
     listVaultEntries(identityFingerprint).then(entries => {
       if (!cancelled) setVaultEntries(entries);
@@ -197,9 +294,33 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (decryptedFile) URL.revokeObjectURL(decryptedFile.url);
+      if (decryptedBlobUrlRef.current) {
+        URL.revokeObjectURL(decryptedBlobUrlRef.current);
+        decryptedBlobUrlRef.current = null;
+      }
     };
-  }, [decryptedFile]);
+  }, []);
+
+  useEffect(() => {
+    if (!attachedFile) {
+      setAttachedPreviewUrl('');
+      return;
+    }
+    const kind = getPreviewKind({ name: attachedFile.name, mimeType: inferMimeType(attachedFile.name, attachedFile.type) });
+    if (kind !== 'image') {
+      setAttachedPreviewUrl('');
+      return;
+    }
+    let cancelled = false;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!cancelled && typeof reader.result === 'string') {
+        setAttachedPreviewUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(attachedFile);
+    return () => { cancelled = true; };
+  }, [attachedFile]);
 
   useEffect(() => {
     if (!showDecryptedPreview) return;
@@ -226,8 +347,46 @@ export default function App() {
     }
   };
 
+  const replaceDecryptedFile = (next: FichierPrevisualisable | null) => {
+    if (decryptedBlobUrlRef.current && decryptedBlobUrlRef.current !== next?.url) {
+      URL.revokeObjectURL(decryptedBlobUrlRef.current);
+    }
+    decryptedBlobUrlRef.current = next?.url ?? null;
+    setDecryptedFile(next);
+  };
+
+  const handleProfilePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file || !profil) return;
+    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+      setProfilePhotoNotice('Veuillez choisir un fichier image (PNG, JPG, WEBP).');
+      return;
+    }
+    try {
+      const dataUrl = await resizeProfilePhoto(file);
+      localStorage.setItem(`${PROFILE_PHOTO_KEY_PREFIX}${profil.empreinte}`, dataUrl);
+      setProfilePhoto(dataUrl);
+      setProfilePhotoNotice('Photo de profil mise à jour.');
+    } catch (error) {
+      setProfilePhotoNotice(error instanceof Error ? error.message : 'Impossible de mettre à jour la photo.');
+    }
+  };
+
+  const handleRemoveProfilePhoto = () => {
+    if (!profil) return;
+    try {
+      localStorage.removeItem(`${PROFILE_PHOTO_KEY_PREFIX}${profil.empreinte}`);
+    } catch {
+      // ignore storage errors
+    }
+    setProfilePhoto(null);
+    setProfilePhotoNotice('Photo de profil supprimée.');
+  };
+
   const clearCipherResult = () => {
     setCipherOutput('');
+    setLastEncryptedRecipient('');
     setEncryptedAttachment(null);
     setShowCipherShare(false);
     setShowCiphertext(false);
@@ -262,6 +421,7 @@ export default function App() {
       setRecoveryError('');
       setVaultNotice('');
       setRecoveryNotice('');
+      setProfilePhotoNotice('');
       setIsUnlocked(true);
       setShowHome(false);
       setLoginError('');
@@ -276,17 +436,21 @@ export default function App() {
     setLoginPass('');
     setMessage('');
     setAttachedFile(null);
+    setAttachedPreviewUrl('');
     setCipherOutput('');
+    setLastEncryptedRecipient('');
     setEncryptedAttachment(null);
     setShowCipherShare(false);
     setShowCiphertext(false);
     setDecryptedText(null);
     setDecryptedCiphertext('');
     setDecryptInput('');
-    setDecryptedFile(null);
+    replaceDecryptedFile(null);
     setShowDecryptedPreview(false);
     setVaultEntries([]);
     setVaultNotice('');
+    setProfilePhoto(null);
+    setProfilePhotoNotice('');
     setRecoveryCode('');
     setRecoveryCodeInput('');
     setHasConfirmedRecoveryCode(false);
@@ -363,13 +527,18 @@ export default function App() {
         )
         : await chiffrerMessage(message, recipient.clePubChiffrement, profil.clePriveeSignature);
       setCipherOutput(cipher);
+      setLastEncryptedRecipient(recipient.name);
       setMessage('');
       setAttachedFile(null);
+      setAttachedPreviewUrl('');
       if (encryptedFileInput.current) encryptedFileInput.current.value = '';
       setEncryptedAttachment(attachedFile ? {
         name: attachedFile.name,
         url: URL.createObjectURL(new Blob([cipher], { type: 'text/plain' }))
-      } : null);
+      } : {
+        name: `enveloppe-fasolock-${encryptCount + 1}`,
+        url: URL.createObjectURL(new Blob([cipher], { type: 'text/plain' }))
+      });
       setEncryptCount(c => c + 1);
       setShowCipherShare(false);
       setShowCiphertext(false);
@@ -382,7 +551,7 @@ export default function App() {
     try {
       const text = await navigator.clipboard.readText();
       if (!text) { setClipboardNote('Presse-papiers vide.'); return; }
-      setDecryptionSource(text, 'Message collé. Cliquez sur « Déchiffrer le message ».');
+      setDecryptionSource(text, 'Message collé. Cliquez sur « Déchiffrer votre message ».');
     } catch {
       setClipboardNote('Impossible de lire le presse-papiers. Collez le message dans le champ ci-dessous.');
     }
@@ -392,7 +561,7 @@ export default function App() {
     setDecryptInput(text);
     setDecryptedText(null);
     setDecryptedCiphertext('');
-    setDecryptedFile(null);
+    replaceDecryptedFile(null);
     setClipboardNote(note);
   };
 
@@ -405,7 +574,7 @@ export default function App() {
         setClipboardNote('Ce fichier ne contient pas le chiffrement VERROU attendu. Sélectionnez le fichier .vlk reçu, pas le message d’annonce.');
         return;
       }
-      setDecryptionSource(text, 'Fichier .vlk chargé. Choisissez l’expéditeur puis cliquez sur « Déchiffrer ».');
+      setDecryptionSource(text, 'Fichier .vlk chargé. Choisissez l’expéditeur puis cliquez sur « Déchiffrer votre message ».');
     } catch {
       setClipboardNote('Impossible de lire le fichier chiffré.');
     }
@@ -445,18 +614,29 @@ export default function App() {
       setDecryptedCiphertext(message);
       setDecryptInput('');
       if (fichier) {
+        const resolvedMime = inferMimeType(fichier.name, fichier.mimeType);
         const fileBuffer = new ArrayBuffer(fichier.donnees.byteLength);
         new Uint8Array(fileBuffer).set(fichier.donnees);
-        const url = URL.createObjectURL(new Blob([fileBuffer], { type: fichier.mimeType }));
-        setDecryptedFile({ name: fichier.name, mimeType: fichier.mimeType, url });
+        const blobUrl = URL.createObjectURL(new Blob([fileBuffer], { type: resolvedMime }));
+        const dataUrl = await bytesToDataUrl(fichier.donnees, resolvedMime);
+        const kind = getPreviewKind({ name: fichier.name, mimeType: resolvedMime });
+        const textContent = kind === 'text' ? new TextDecoder().decode(fichier.donnees) : undefined;
+        replaceDecryptedFile({
+          name: fichier.name,
+          mimeType: resolvedMime,
+          sizeBytes: fichier.donnees.byteLength,
+          url: blobUrl,
+          dataUrl,
+          textContent
+        });
         setDecryptedText(fichier.message || `Fichier déchiffré : ${fichier.name}`);
       } else {
-        setDecryptedFile(null);
+        replaceDecryptedFile(null);
         setDecryptedText(new TextDecoder().decode(plain));
       }
       setClipboardNote('Message authentifié et déchiffré avec succès.');
     } catch (error) {
-      setDecryptedFile(null);
+      replaceDecryptedFile(null);
       setDecryptedText(null);
       setDecryptedCiphertext('');
       setClipboardNote(error instanceof Error ? error.message : 'Échec du déchiffrement.');
@@ -548,7 +728,12 @@ export default function App() {
         </div>
       </header>
 
-      <main className="auth-viewport">
+      <main
+        className="auth-viewport"
+        style={{
+          backgroundImage: `linear-gradient(135deg, rgba(3, 24, 13, 0.72) 0%, rgba(5, 44, 24, 0.54) 50%, rgba(3, 24, 13, 0.78) 100%), url('${publicAsset('images/profil.png')}'), url('${publicAsset('images/accueil.png')}')`
+        }}
+      >
         {showRecovery ? (
           <section className="auth-card" aria-labelledby="recovery-page-title">
             <div className="auth-icon-badge">
@@ -616,15 +801,17 @@ export default function App() {
               <input
                 id="login-username"
                 type="text"
+                placeholder="Ex. : Idrissa"
                 value={loginUser}
                 onChange={e => setLoginUser(e.target.value)}
                 className="cyber-input"
                 autoFocus
               />
-              <label htmlFor="login-passphrase" className="auth-field-label">Mot de passe</label>
+              <label htmlFor="login-passphrase" className="auth-field-label">Phrase secrète</label>
               <input
                 id="login-passphrase"
                 type="password"
+                placeholder="Votre phrase secrète"
                 value={loginPass}
                 onChange={e => setLoginPass(e.target.value)}
                 className="cyber-input"
@@ -635,12 +822,12 @@ export default function App() {
                 <span>Déverrouiller votre espace</span>
               </button>
               <button type="button" className="secondary-action-button" onClick={openRecoverySpace}>
-                J’ai perdu mon nom ou mon mot de passe
+                J’ai perdu mon nom ou ma phrase secrète
               </button>
             </form>
             {recoveryNotice && <p className="recovery-notice" role="status">{recoveryNotice}</p>}
             <div className="auth-trust-row">
-              <span><ShieldCheck className="w-4 h-4" aria-hidden="true" /> Clés locales</span>
+              <span><ShieldCheck className="w-4 h-4" aria-hidden="true" /> Clés locales Argon2id</span>
               <span><Zap className="w-4 h-4" aria-hidden="true" /> Zéro connaissance</span>
             </div>
           </section>
@@ -654,53 +841,24 @@ export default function App() {
   /* ---- ÉCRAN PRINCIPAL (CONNECTÉ) ---- */
   return (
     <div className="verrou-app">
-      <header className={`ws-navbar${isMobileMenuOpen ? ' mobile-menu-open' : ''}`}>
+      <header className="ws-navbar">
         <div className="ws-navbar-inner">
           <FasoLockLogo inverted />
 
-          <button
-            type="button"
-            className="mobile-nav-toggle"
-            aria-label={isMobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-            aria-expanded={isMobileMenuOpen}
-            aria-controls="workspace-tab-navigation"
-            onClick={() => setIsMobileMenuOpen(open => !open)}
-          >
-            {isMobileMenuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
-            <span>{isMobileMenuOpen ? 'Fermer' : 'Menu'}</span>
-          </button>
-
-          <nav id="workspace-tab-navigation" className="ws-tabs" aria-label="Navigation de l’espace">
-            {(['chiffrer', 'dechiffrer', 'contacts', 'coffre'] as const).map(tab => {
-              const labels = {
-                chiffrer: 'Chiffrer',
-                dechiffrer: 'Déchiffrer',
-                contacts: 'Contacts',
-                coffre: 'Coffre'
-              };
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setIsMobileMenuOpen(false);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className={`ws-tab-btn${activeTab === tab ? ' active' : ''}`}
-                  aria-current={activeTab === tab ? 'page' : undefined}
-                >
-                  <span>{labels[tab]}</span>
-                </button>
-              );
-            })}
-          </nav>
-
           <div className="ws-user-actions">
-            <div className="ws-user-pill">
-              <User className="w-4 h-4" aria-hidden="true" />
+            <button
+              type="button"
+              className="ws-user-pill"
+              onClick={() => setActiveTab('parametres')}
+              title="Gérer mon profil dans Paramètres"
+            >
+              {profilePhoto ? (
+                <img src={profilePhoto} alt={sessionUsername} className="ws-user-avatar-img" />
+              ) : (
+                <User className="w-4 h-4" aria-hidden="true" />
+              )}
               <span>{sessionUsername}</span>
-            </div>
+            </button>
             <button type="button" onClick={handleLogout} className="ws-logout-btn">
               <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>Se déconnecter</span>
@@ -716,7 +874,7 @@ export default function App() {
               <div className="auth-icon-badge"><ShieldCheck className="w-7 h-7" aria-hidden="true" /></div>
               <h2 id="recovery-dialog-title">Conservez votre code de récupération</h2>
               <p>
-                Ce code permet de révoquer cette identité si vous perdez votre nom ou votre mot de passe.
+                Ce code permet de révoquer cette identité si vous perdez votre nom ou votre phrase secrète.
                 Il ne permet pas de retrouver vos anciens messages.
               </p>
               <code className="recovery-code-value">{recoveryCode}</code>
@@ -755,174 +913,242 @@ export default function App() {
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
                 <label htmlFor="encrypt-message-input">Message confidentiel</label>
-                <span className="ws-char-counter">{message.length}/1000</span>
               </div>
-              <textarea
-                id="encrypt-message-input"
-                rows={4}
-                value={message}
-                onChange={e => { setMessage(e.target.value); clearCipherResult(); }}
-                placeholder="Rédigez votre message confidentiel ici…"
-                className="cyber-textarea"
-              />
-              <span className="ws-field-hint"></span>
+              <div className="ws-message-box">
+                <span className="ws-message-box-icon" aria-hidden="true">
+                  <MessageSquare className="w-4 h-4" />
+                </span>
+                <textarea
+                  id="encrypt-message-input"
+                  rows={4}
+                  maxLength={1000}
+                  value={message}
+                  onChange={e => { setMessage(e.target.value); clearCipherResult(); }}
+                  placeholder="Rédigez votre message confidentiel ici…"
+                  className="ws-message-textarea"
+                />
+                <span className="ws-char-counter-inside">{message.length}/1000</span>
+              </div>
+            </div>
+
+            <div className="ws-flow-section">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">02</span>
+                <span className="ws-section-heading-label">Pièce jointe</span>
+                {attachedFile && (
+                  <button
+                    type="button"
+                    className="ws-inline-btn"
+                    onClick={() => {
+                      setAttachedFile(null);
+                      clearCipherResult();
+                      if (encryptedFileInput.current) encryptedFileInput.current.value = '';
+                    }}
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Retirer</span>
+                  </button>
+                )}
+              </div>
+
+              <label className={`ws-dropzone-centered${attachedFile ? ' has-file' : ''}`}>
+                <span className="ws-dropzone-centered-icon" aria-hidden="true">
+                  <UploadCloud className="w-7 h-7" />
+                </span>
+                <strong>
+                  {attachedFile
+                    ? `${attachedFile.name} (${(attachedFile.size / 1024).toFixed(0)} Ko)`
+                    : 'Joindre un document'}
+                </strong>
+                <span>PDF, DOC, DOCX, JPG, PNG - Max 10 Mo</span>
+                <input
+                  ref={encryptedFileInput}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.csv,.json,.jpg,.jpeg,.png,.webp,.gif"
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 10 * 1024 * 1024) {
+                      setAttachedFile(null);
+                      clearCipherResult();
+                      e.currentTarget.value = '';
+                      alert('Le fichier dépasse la limite de 10 Mo.');
+                      return;
+                    }
+                    setAttachedFile(file);
+                    clearCipherResult();
+                  }}
+                />
+              </label>
+
+              {attachedFile && (
+                <div className="ws-attached-preview">
+                  {attachedPreviewUrl ? (
+                    <img src={attachedPreviewUrl} alt={attachedFile.name} className="ws-attached-thumb" />
+                  ) : (
+                    <span className="ws-attached-doc-badge" aria-hidden="true">
+                      <FileText className="w-5 h-5" />
+                    </span>
+                  )}
+                  <div className="ws-attached-meta">
+                    <strong>{attachedFile.name}</strong>
+                    <span>{formatFileSize(attachedFile.size)} · Prêt à être scellé dans l’enveloppe</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="ws-flow-section is-last">
               <div className="ws-section-header">
-                <span className="ws-step-badge">02</span>
-                <span className="ws-section-heading-label">Pièce jointe</span>
+                <span className="ws-step-badge">03</span>
+                <label htmlFor="encrypt-recipient-select">Destinataire</label>
+                {contacts.length === 0 && (
+                  <button
+                    type="button"
+                    className="ws-inline-btn"
+                    onClick={() => setActiveTab('contacts')}
+                  >
+                    <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ajouter un contact</span>
+                  </button>
+                )}
               </div>
 
-              <div className="ws-fields-grid-2">
-                <div className="ws-field-panel">
-                  <div className="ws-field-panel-head">
-                    <span className="ws-sub-label">Document joint</span>
-                    {attachedFile && (
-                      <button
-                        type="button"
-                        className="ws-inline-btn"
-                        onClick={() => {
-                          setAttachedFile(null);
-                          clearCipherResult();
-                          if (encryptedFileInput.current) encryptedFileInput.current.value = '';
-                        }}
-                      >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Retirer</span>
-                      </button>
-                    )}
-                  </div>
-                  <label className={`file-drop-zone${attachedFile ? ' has-file' : ''}`}>
-                    <span className="ws-dropzone-badge" aria-hidden="true">
-                      <UploadCloud className="w-4 h-4" />
-                    </span>
-                    <div className="file-drop-zone-copy">
-                      <strong>
-                        {attachedFile
-                          ? `${attachedFile.name} (${(attachedFile.size / 1024).toFixed(0)} Ko)`
-                          : 'Joindre un document'}
-                      </strong>
-                      <span>PDF, DOC, DOCX, JPG, PNG · Max 10 Mo</span>
-                    </div>
-                    <input
-                      ref={encryptedFileInput}
-                      type="file"
-                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                      style={{ display: 'none' }}
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (file.size > 10 * 1024 * 1024) {
-                          setAttachedFile(null);
-                          clearCipherResult();
-                          e.currentTarget.value = '';
-                          alert('Le fichier dépasse la limite de 10 Mo.');
-                          return;
-                        }
-                        setAttachedFile(file);
-                        clearCipherResult();
-                      }}
-                    />
-                  </label>
-                </div>
-
-                <div className="ws-field-panel">
-                  <div className="ws-field-panel-head">
-                    <label htmlFor="encrypt-recipient-select" className="ws-sub-label">
-                      Destinataire associé à une clé publique
-                    </label>
-                    {contacts.length === 0 && (
-                      <button
-                        type="button"
-                        className="ws-inline-btn"
-                        onClick={() => setActiveTab('contacts')}
-                      >
-                        <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Ajouter</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="ws-select-wrap">
-                    <Users className="w-4 h-4 ws-select-icon" aria-hidden="true" />
-                    <select
-                      id="encrypt-recipient-select"
-                      value={selectedRecipient}
-                      onChange={e => { setSelectedRecipient(e.target.value); clearCipherResult(); }}
-                      className="cyber-select"
-                    >
-                      <option value="">Sélectionnez un contact</option>
-                      {contacts.map(c => <option key={c.id} value={c.id}>{c.name} (SAS: {c.sasCode})</option>)}
-                    </select>
-                    <ChevronDown className="w-4 h-4 ws-select-chevron" aria-hidden="true" />
-                  </div>
-                  <span className="ws-field-hint"></span>
-                </div>
+              <div className="ws-select-wrap">
+                <User className="w-4 h-4 ws-select-icon" aria-hidden="true" />
+                <select
+                  id="encrypt-recipient-select"
+                  value={selectedRecipient}
+                  onChange={e => { setSelectedRecipient(e.target.value); clearCipherResult(); }}
+                  className="cyber-select"
+                >
+                  <option value="">Sélectionnez un contact</option>
+                  {contacts.map(c => <option key={c.id} value={c.id}>{c.name} (SAS: {c.sasCode})</option>)}
+                </select>
+                <ChevronDown className="w-4 h-4 ws-select-chevron" aria-hidden="true" />
               </div>
 
-              <div className="ws-action-row">
-                <button type="button" onClick={handleEncrypt} className="fl-btn-primary ws-btn-compact">
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>Crypter votre message</span>
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
+              <button type="button" onClick={handleEncrypt} className="ws-cta-capsule">
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                <span>Crypter votre message</span>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
 
             {cipherOutput && (
-              <div className="cipher-result-surface">
-                <div className="ws-result-top">
-                  <span> Votre fichier crypté</span>
-                  <div className="share-actions">
-                    <button type="button" onClick={() => copyToClipboard(cipherOutput)} className="share-action-button">
-                      <Copy className="w-4 h-4" aria-hidden="true" />
-                      <span>{copied ? 'Copié !' : 'Copier'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCipherShare(value => !value)}
-                      className={`share-action-button${showCipherShare ? ' is-active' : ''}`}
-                    >
-                      <Share2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Partager</span>
-                    </button>
-                  </div>
+              <div className={`ws-real-envelope${showCiphertext ? ' is-open' : ''}`}>
+                <div className="ws-envelope-flap" aria-hidden="true">
+                  <svg viewBox="0 0 400 72" preserveAspectRatio="none">
+                    <path d="M0 0 H400 L200 66 Z" fill="#e5f2ea" />
+                    <path d="M0 0 L200 66 L400 0" fill="none" stroke="#9fcab1" strokeWidth="2" />
+                  </svg>
+                  <span className="ws-wax-seal">
+                    {showCiphertext ? <MailOpen className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+                  </span>
                 </div>
 
-                <div className={`sealed-cipher-panel${showCiphertext ? ' is-revealed' : ''}`}>
-                  <div className="sealed-cipher-heading">
-                    <span><Lock className="w-4 h-4" aria-hidden="true" /> Cryptogramme scellé</span>
-                    <button type="button" className="reveal-cipher-button" onClick={() => setShowCiphertext(visible => !visible)}>
-                      {showCiphertext ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                      <span>{showCiphertext ? 'Masquer' : 'Révéler'}</span>
-                    </button>
+                <div className="ws-envelope-inner">
+                  <div className="ws-envelope-header-bar">
+                    <div className="ws-envelope-route">
+                      <span className="ws-envelope-chip">
+                        De : <strong>{sessionUsername}</strong>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 ws-chev-muted" aria-hidden="true" />
+                      <span className="ws-envelope-chip">
+                        À : <strong>{lastEncryptedRecipient || 'Destinataire'}</strong>
+                      </span>
+                    </div>
+                    <span className="ws-envelope-stamp">
+                      {showCiphertext ? 'ENVELOPPE OUVERTE' : `SCELLÉ #${encryptCount}`}
+                    </span>
                   </div>
-                  <pre aria-label={showCiphertext ? 'Contenu chiffré' : 'Contenu chiffré masqué'}>
-                    {showCiphertext ? cipherOutput : '••••••••••••••••••••••••••••••••'}
-                  </pre>
-                  {!showCiphertext && <p></p>}
-                </div>
 
-                {showCipherShare && (
-                  <>
-                    {encryptedAttachment && (
-                      <p className="share-file-note">Téléchargez.</p>
+                  {encryptedAttachment && (
+                    <div className="ws-envelope-file-pocket">
+                      <div className="ws-envelope-file-info">
+                        <span className="ws-envelope-file-icon" aria-hidden="true">
+                          <ShieldCheck className="w-5 h-5" />
+                        </span>
+                        <div>
+                          <strong>{encryptedAttachment.name}.vlk</strong>
+                          <span>Fichier protégé dans l’enveloppe sécurisée (AES-256 · Ed25519)</span>
+                        </div>
+                      </div>
+                      <a
+                        href={encryptedAttachment.url}
+                        download={`${encryptedAttachment.name}.vlk`}
+                        className="ws-envelope-dl-btn"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>Télécharger (.vlk)</span>
+                      </a>
+                    </div>
+                  )}
+
+                  <div className={`ws-cryptogram-card${showCiphertext ? ' is-revealed' : ''}`}>
+                    <div className="ws-cryptogram-toolbar">
+                      <div className="ws-cryptogram-title">
+                        <Lock className="w-4 h-4" aria-hidden="true" />
+                        <span>Cryptogramme VLK2</span>
+                        <span className="ws-cryptogram-len">{cipherOutput.length} car.</span>
+                      </div>
+                      <div className="ws-cryptogram-actions">
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(cipherOutput)}
+                          className="ws-crypto-btn"
+                        >
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{copied ? 'Copié !' : 'Copier'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCipherShare(value => !value)}
+                          className={`ws-crypto-btn${showCipherShare ? ' is-active' : ''}`}
+                        >
+                          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Partager</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCiphertext(visible => !visible)}
+                          className="ws-crypto-btn is-seal-toggle"
+                        >
+                          {showCiphertext ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                          <span>{showCiphertext ? 'Refermer' : 'Ouvrir l’enveloppe'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {showCiphertext ? (
+                      <pre className="ws-cryptogram-viewport" aria-label="Contenu chiffré">
+                        {cipherOutput}
+                      </pre>
+                    ) : (
+                      <div className="ws-cryptogram-sealed-bar" aria-label="Contenu chiffré masqué">
+                        <div className="ws-sealed-lines" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </div>
+                        <p>Le cryptogramme est scellé dans cette enveloppe. Cliquez sur « Ouvrir l’enveloppe » pour l’afficher.</p>
+                      </div>
                     )}
-                    <ShareOptions
-                      onWhatsApp={() => partagerWhatsApp(encryptedAttachment ? `Pièce jointe requise : ${encryptedAttachment.name}.vlk. Dans VERROU, importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput)}
-                      onGmail={() => partagerGmail(encryptedAttachment ? `Pièce jointe requise : ${encryptedAttachment.name}.vlk. Dans VERROU, importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput, 'Message chiffré VERROU')}
-                    />
-                  </>
-                )}
-
-                {encryptedAttachment && (
-                  <div className="ws-action-row">
-                    <a href={encryptedAttachment.url} download={`${encryptedAttachment.name}.vlk`} className="secondary-action-button">
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                      <span>Télécharger le fichier chiffré (.vlk)</span>
-                    </a>
                   </div>
-                )}
+
+                  {showCipherShare && (
+                    <div className="ws-envelope-share-wrap">
+                      {encryptedAttachment && (
+                        <p className="share-file-note">Téléchargez le fichier chiffré (.vlk) ci-dessus et joignez-le dans WhatsApp ou Gmail.</p>
+                      )}
+                      <ShareOptions
+                        onWhatsApp={() => partagerWhatsApp(encryptedAttachment ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput)}
+                        onGmail={() => partagerGmail(encryptedAttachment ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput, 'Enveloppe chiffrée FASOLOCK')}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </WorkspaceTabShell>
@@ -938,7 +1164,7 @@ export default function App() {
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
-                <label htmlFor="encrypted-message">Source cryptée</label>
+                <label htmlFor="encrypted-message">Fichier chiffré (.vlk)</label>
                 <button
                   type="button"
                   onClick={handlePasteClipboard}
@@ -951,7 +1177,7 @@ export default function App() {
               </div>
 
               <label
-                className={`file-drop-zone${isEncryptedFileDragging ? ' is-dragging' : ''}`}
+                className={`ws-dropzone-centered${isEncryptedFileDragging ? ' is-dragging' : ''}`}
                 onDragOver={event => {
                   event.preventDefault();
                   setIsEncryptedFileDragging(true);
@@ -967,57 +1193,62 @@ export default function App() {
                   void handleEncryptedFile(event.dataTransfer.files[0]);
                 }}
               >
-                <span className="ws-dropzone-badge" aria-hidden="true">
-                  <UploadCloud className="w-4 h-4" />
+                <span className="ws-dropzone-centered-icon" aria-hidden="true">
+                  <UploadCloud className="w-7 h-7" />
                 </span>
-                <div className="file-drop-zone-copy">
-                  <strong>Importer un fichier chiffré (.vlk)</strong>
-                  <span>Glissez-déposez ou parcourez depuis votre appareil</span>
-                </div>
+                <strong>Importer un fichier chiffré (.vlk)</strong>
+                <span>Glissez-déposez ou parcourez depuis votre appareil</span>
                 <input type="file" accept=".vlk,.txt,text/plain" style={{ display: 'none' }} onChange={handleEncryptedFileChange} />
               </label>
+            </div>
 
-              <div className="ws-or-divider" aria-hidden="true">
-                <span>ou collez le cryptogramme</span>
+            <div className="ws-flow-section">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">02</span>
+                <label htmlFor="encrypted-message">Message chiffré</label>
               </div>
 
-              <textarea
-                id="encrypted-message"
-                rows={4}
-                value={decryptInput}
-                onChange={e => setDecryptionSource(e.target.value, '')}
-                placeholder="Collez ici le message cryptée"
-                className="cyber-textarea mono"
-                aria-label="Message chiffré à déchiffrer"
-              />
+              <div className="ws-message-box">
+                <span className="ws-message-box-icon" aria-hidden="true">
+                  <KeyRound className="w-4 h-4" />
+                </span>
+                <textarea
+                  id="encrypted-message"
+                  rows={3}
+                  value={decryptInput}
+                  onChange={e => setDecryptionSource(e.target.value, '')}
+                  placeholder="Collez ici le message chiffré (VLK2:…)…"
+                  className="ws-message-textarea mono"
+                  aria-label="Message chiffré à déchiffrer"
+                />
+              </div>
             </div>
 
             <div className="ws-flow-section is-last">
               <div className="ws-section-header">
-                <span className="ws-step-badge">02</span>
+                <span className="ws-step-badge">03</span>
                 <label htmlFor="message-sender">Expéditeur</label>
               </div>
 
-              <div className="ws-inline-submit-row">
-                <div className="ws-select-wrap">
-                  <User className="w-4 h-4 ws-select-icon" aria-hidden="true" />
-                  <select
-                    id="message-sender"
-                    value={selectedSender}
-                    onChange={e => setSelectedSender(e.target.value)}
-                    className="cyber-select"
-                  >
-                    <option value="">Sélectionnez le contact expéditeur</option>
-                    {contacts.map(c => <option key={c.id} value={c.id}>{c.name} (SAS: {c.sasCode})</option>)}
-                  </select>
-                  <ChevronDown className="w-4 h-4 ws-select-chevron" aria-hidden="true" />
-                </div>
-
-                <button type="button" onClick={handleDecrypt} className="fl-btn-primary ws-btn-compact">
-                  <Unlock className="w-4 h-4" aria-hidden="true" />
-                  <span>Décrypter votre message</span>
-                </button>
+              <div className="ws-select-wrap">
+                <User className="w-4 h-4 ws-select-icon" aria-hidden="true" />
+                <select
+                  id="message-sender"
+                  value={selectedSender}
+                  onChange={e => setSelectedSender(e.target.value)}
+                  className="cyber-select"
+                >
+                  <option value="">Sélectionnez le contact expéditeur</option>
+                  {contacts.map(c => <option key={c.id} value={c.id}>{c.name} (SAS: {c.sasCode})</option>)}
+                </select>
+                <ChevronDown className="w-4 h-4 ws-select-chevron" aria-hidden="true" />
               </div>
+
+              <button type="button" onClick={handleDecrypt} className="ws-cta-capsule">
+                <Unlock className="w-4 h-4" aria-hidden="true" />
+                <span>Déchiffrer votre message</span>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
 
               {clipboardNote && (
                 <p className="ws-status-note" role="status">{clipboardNote}</p>
@@ -1031,9 +1262,56 @@ export default function App() {
                   <span>Contenu authentifié · Signature vérifiée</span>
                 </div>
                 <p className="authenticated-result-text">{decryptedText}</p>
+
+                {decryptedFile && (
+                  <div className="ws-decrypted-media-box">
+                    {previewKind === 'image' && (
+                      <button
+                        type="button"
+                        className="ws-decrypted-image-trigger"
+                        onClick={() => setShowDecryptedPreview(true)}
+                        title="Agrandir l’image"
+                      >
+                        <img
+                          src={decryptedFile.dataUrl || decryptedFile.url}
+                          alt={decryptedFile.name}
+                          className="ws-decrypted-inline-img"
+                        />
+                        <span className="ws-decrypted-img-caption">
+                          <ImageIcon className="w-4 h-4" aria-hidden="true" />
+                          <span>{decryptedFile.name} ({formatFileSize(decryptedFile.sizeBytes)}) · Cliquer pour agrandir</span>
+                        </span>
+                      </button>
+                    )}
+
+                    {previewKind === 'text' && decryptedFile.textContent !== undefined && (
+                      <div className="ws-decrypted-text-doc">
+                        <div className="ws-decrypted-doc-bar">
+                          <span><FileText className="w-4 h-4" aria-hidden="true" /> {decryptedFile.name} ({formatFileSize(decryptedFile.sizeBytes)})</span>
+                        </div>
+                        <pre className="ws-decrypted-doc-pre">{decryptedFile.textContent.slice(0, 6000)}</pre>
+                      </div>
+                    )}
+
+                    {(previewKind === 'pdf' || previewKind === 'document') && (
+                      <div className="ws-decrypted-doc-card">
+                        <span className="ws-decrypted-doc-icon" aria-hidden="true">
+                          <FileText className="w-6 h-6" />
+                        </span>
+                        <div className="ws-decrypted-doc-meta">
+                          <strong>{decryptedFile.name}</strong>
+                          <span>
+                            {previewKind === 'pdf' ? 'Document PDF' : 'Document bureautique'} · {formatFileSize(decryptedFile.sizeBytes)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {(decryptedFile || decryptedCiphertext) && (
                   <div className="decrypted-file-actions">
-                    {decryptedFile && previewKind && (
+                    {decryptedFile && (
                       <button type="button" className="secondary-action-button" onClick={() => setShowDecryptedPreview(true)}>
                         <Eye className="w-4 h-4" aria-hidden="true" />
                         <span>Aperçu du document</span>
@@ -1053,7 +1331,7 @@ export default function App() {
                         disabled={isSavingVaultEntry}
                       >
                         <Archive className="w-4 h-4" aria-hidden="true" />
-                        <span>{isSavingVaultEntry ? 'Enregistrement…' : 'Sauvegarder dans le coffre'}</span>
+                        <span>{isSavingVaultEntry ? 'Enregistrement…' : 'Enregistrer dans le coffre'}</span>
                       </button>
                     )}
                   </div>
@@ -1074,7 +1352,7 @@ export default function App() {
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
                 <div className="ws-section-title-inline">
-                  <span className="ws-section-heading-label">Ma clé publique</span>
+                  <span className="ws-section-heading-label">Ma clé publique VERROU</span>
                   {profil?.sasCode && <span className="ws-inline-meta">SAS {profil.sasCode}</span>}
                 </div>
                 <div className="share-actions">
@@ -1100,15 +1378,15 @@ export default function App() {
                   </span>
                   <div className="ws-envelope-body">
                     <div className="ws-envelope-title-row">
-                      <strong>Enveloppe clé publique</strong>
+                      <strong>Enveloppe clé publique VERROU</strong>
                       <span className="ws-envelope-state">
                         {showPublicKey ? 'Ouverte' : 'Scellée'}
                       </span>
                     </div>
                     <small>
                       {showPublicKey
-                        ? ''
-                        : ''}
+                        ? 'Votre carte publique VERROU est affichée ci-dessous.'
+                        : 'Protégée à l’écran · Prête à copier ou partager.'}
                     </small>
                   </div>
                 </div>
@@ -1122,7 +1400,7 @@ export default function App() {
                   {showPublicKey
                     ? <EyeOff className="w-4 h-4" aria-hidden="true" />
                     : <Eye className="w-4 h-4" aria-hidden="true" />}
-                  <span>{showPublicKey ? 'clé masquée' : 'Voir la clé publique'}</span>
+                  <span>{showPublicKey ? 'Masquer la clé' : 'Voir la clé publique'}</span>
                 </button>
               </div>
 
@@ -1131,7 +1409,7 @@ export default function App() {
                   <textarea
                     readOnly
                     value={publicCard}
-                    aria-label="Ma carte contact"
+                    aria-label="Ma carte contact VERROU"
                     className="cyber-textarea mono"
                     rows={3}
                   />
@@ -1139,7 +1417,7 @@ export default function App() {
               )}
 
               <div className="ws-key-meta-row">
-                {profil && <p className="fingerprint-line">Mon Empreinte : {profil.empreinte}</p>}
+                {profil && <p className="fingerprint-line">Empreinte : {profil.empreinte}</p>}
                 <button type="button" className="recovery-show-button" onClick={handleShowRecoveryCode}>
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>Mon code de récupération</span>
@@ -1149,7 +1427,7 @@ export default function App() {
               {showCardShare && (
                 <ShareOptions
                   onWhatsApp={() => partagerWhatsApp(publicCard)}
-                  onGmail={() => partagerGmail(publicCard, 'Ma carte contact')}
+                  onGmail={() => partagerGmail(publicCard, 'Ma carte contact VERROU')}
                 />
               )}
             </div>
@@ -1157,7 +1435,7 @@ export default function App() {
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">02</span>
-                <span className="ws-section-heading-label">Sauvegarder un correspondant</span>
+                <span className="ws-section-heading-label">Ajouter un correspondant</span>
               </div>
 
               <button
@@ -1170,6 +1448,7 @@ export default function App() {
                   <div className="ws-section-icon"><UserPlus className="w-5 h-5" aria-hidden="true" /></div>
                   <div>
                     <h3>Importer une carte contact</h3>
+                    <p>Collez la carte VERROU-CARTE reçue pour valider votre correspondant</p>
                   </div>
                 </div>
                 <ChevronRight className="w-5 h-5 ws-chev-muted" aria-hidden="true" />
@@ -1178,34 +1457,33 @@ export default function App() {
               {showAddContact && (
                 <form onSubmit={handleAddContactSubmit} className="ws-contact-form">
                   <div className="ws-field-panel">
-                    <label htmlFor="new-contact-name" className="ws-sub-label">Nom & Prenom</label>
+                    <label htmlFor="new-contact-name" className="ws-sub-label">Nom du contact (facultatif)</label>
                     <input
                       id="new-contact-name"
                       type="text"
-                      placeholder="ex : YAMEOGO Idrissa"
+                      placeholder="Ex. Aminata Ouédraogo"
                       value={contactName}
                       onChange={e => setContactName(e.target.value)}
                       className="cyber-input"
                     />
                   </div>
                   <div className="ws-field-panel">
-                    <label htmlFor="new-contact-card" className="ws-sub-label">Clé public reçue</label>
+                    <label htmlFor="new-contact-card" className="ws-sub-label">Carte VERROU-CARTE reçue</label>
                     <textarea
                       id="new-contact-card"
                       rows={3}
-                      placeholder="Collez ici la clé public"
+                      placeholder="Collez ici la carte VERROU-CARTE complète"
                       value={contactKey}
                       onChange={e => setContactKey(e.target.value)}
                       className="cyber-textarea mono"
                     />
                   </div>
                   {contactError && <p role="alert" className="auth-error">{contactError}</p>}
-                  <div className="ws-action-row">
-                    <button type="submit" className="fl-btn-primary ws-btn-compact">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Enregistrer le contact</span>
-                    </button>
-                  </div>
+                  <button type="submit" className="ws-cta-capsule">
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Enregistrer le contact</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </form>
               )}
             </div>
@@ -1220,34 +1498,75 @@ export default function App() {
               {contacts.length === 0 ? (
                 <div className="ws-empty-inline">
                   <Users className="w-5 h-5" aria-hidden="true" />
-                  <p>Aucun correspondant validé pour le moment. Importez une carte contact ci-dessus.</p>
+                  <p>Aucun correspondant validé pour le moment. Importez une carte VERROU-CARTE ci-dessus.</p>
                 </div>
               ) : (
-                <div className="ws-contact-list">
-                  {contacts.map(c => (
-                    <div key={c.id} className="ws-contact-item">
-                      <span className="ws-contact-avatar" aria-hidden="true">
-                        {c.name.trim().charAt(0).toUpperCase() || 'C'}
-                      </span>
-                      <div className="ws-contact-info">
-                        <div className="ws-contact-meta">
-                          <strong>{c.name}</strong>
-                          <span aria-hidden="true">·</span>
-                          <span className="ws-contact-sas">SAS {c.sasCode}</span>
+                <div className="ws-wa-directory">
+                  <div className="ws-wa-search">
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={contactSearch}
+                      onChange={e => setContactSearch(e.target.value)}
+                      placeholder="Rechercher un contact ou un code SAS…"
+                      aria-label="Rechercher un contact"
+                    />
+                  </div>
+
+                  <div className="ws-wa-list">
+                    {contacts
+                      .filter(c => {
+                        const q = contactSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return c.name.toLowerCase().includes(q) || c.sasCode.toLowerCase().includes(q);
+                      })
+                      .map(c => (
+                        <div key={c.id} className="ws-wa-row">
+                          <div className="ws-wa-avatar-wrap" aria-hidden="true">
+                            <span className="ws-wa-avatar">
+                              {c.name.trim().charAt(0).toUpperCase() || 'C'}
+                            </span>
+                            <span className="ws-wa-online-dot" />
+                          </div>
+
+                          <div className="ws-wa-body">
+                            <div className="ws-wa-top-line">
+                              <strong>{c.name}</strong>
+                              <span className="ws-wa-sas-pill">SAS {c.sasCode}</span>
+                            </div>
+                            <div className="ws-wa-bottom-line">
+                              <CheckCheck className="w-4 h-4 ws-wa-check" aria-hidden="true" />
+                              <span className="ws-wa-fp">Empreinte vérifiée · {c.empreinte}</span>
+                            </div>
+                          </div>
+
+                          <div className="ws-wa-actions">
+                            <button
+                              type="button"
+                              className="ws-wa-chat-btn"
+                              onClick={() => {
+                                setSelectedRecipient(c.id);
+                                clearCipherResult();
+                                setActiveTab('chiffrer');
+                              }}
+                              title={`Chiffrer un message pour ${c.name}`}
+                            >
+                              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Chiffrer</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setContacts(current => current.filter(i => i.id !== c.id))}
+                              className="ws-icon-danger-btn"
+                              aria-label={`Supprimer ${c.name}`}
+                              title={`Supprimer ${c.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                        <small className="ws-contact-fp">Empreinte du contact : {c.empreinte}</small>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setContacts(current => current.filter(i => i.id !== c.id))}
-                        className="ws-icon-danger-btn"
-                        aria-label={`Supprimer ${c.name}`}
-                        title={`Supprimer ${c.name}`}
-                      >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
+                      ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1277,11 +1596,12 @@ export default function App() {
                   <span>Après un déchiffrement, enregistrez le cryptogramme pour le retrouver ici.</span>
                   <button
                     type="button"
-                    className="fl-btn-primary ws-btn-compact"
+                    className="ws-cta-capsule"
                     onClick={() => setActiveTab('dechiffrer')}
                   >
                     <Unlock className="w-4 h-4" aria-hidden="true" />
                     <span>Aller à Déchiffrer</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               ) : (
@@ -1337,6 +1657,175 @@ export default function App() {
             </div>
           </WorkspaceTabShell>
         )}
+
+        {/* ONGLET PARAMÈTRES (PROFIL PHOTO + CONFIG) */}
+        {activeTab === 'parametres' && (
+          <WorkspaceTabShell
+            tab="parametres"
+            headerMeta={sessionUsername}
+            onNavigateTab={setActiveTab}
+          >
+            <div className="ws-flow-section">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">01</span>
+                <span className="ws-section-heading-label">Photo & profil utilisateur</span>
+              </div>
+
+              <div className="ws-profile-photo-panel">
+                <div className="ws-profile-avatar-frame">
+                  {profilePhoto ? (
+                    <img src={profilePhoto} alt={`Photo de ${sessionUsername}`} className="ws-profile-avatar-img" />
+                  ) : (
+                    <span className="ws-profile-avatar-fallback" aria-hidden="true">
+                      {sessionUsername.trim().charAt(0).toUpperCase() || 'U'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="ws-profile-photo-info">
+                  <strong>{sessionUsername}</strong>
+                  <span>{profil?.sasCode ? `Code de vérification SAS ${profil.sasCode}` : 'Identité locale active'}</span>
+                  <div className="ws-profile-photo-actions">
+                    <button
+                      type="button"
+                      className="ws-inline-btn"
+                      onClick={() => profilePhotoInput.current?.click()}
+                    >
+                      <Camera className="w-4 h-4" aria-hidden="true" />
+                      <span>{profilePhoto ? 'Modifier la photo' : 'Ajouter une photo'}</span>
+                    </button>
+                    {profilePhoto && (
+                      <button
+                        type="button"
+                        className="ws-inline-btn is-danger"
+                        onClick={handleRemoveProfilePhoto}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        <span>Supprimer</span>
+                      </button>
+                    )}
+                    <input
+                      ref={profilePhotoInput}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      style={{ display: 'none' }}
+                      onChange={handleProfilePhotoChange}
+                    />
+                  </div>
+                  {profilePhotoNotice && (
+                    <small className="ws-profile-photo-note" role="status">{profilePhotoNotice}</small>
+                  )}
+                </div>
+              </div>
+
+              <div className="ws-config-grid">
+                <div className="ws-config-card">
+                  <div className="ws-config-card-head">
+                    <span className="ws-section-icon"><User className="w-5 h-5" aria-hidden="true" /></span>
+                    <div>
+                      <h3>Session locale</h3>
+                      <p>Identifiant : <strong>{sessionUsername}</strong></p>
+                    </div>
+                  </div>
+                  {profil?.sasCode && (
+                    <span className="ws-contact-sas-badge">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      SAS {profil.sasCode}
+                    </span>
+                  )}
+                </div>
+
+                <div className="ws-config-card">
+                  <div className="ws-config-card-head">
+                    <span className="ws-section-icon"><KeyRound className="w-5 h-5" aria-hidden="true" /></span>
+                    <div>
+                      <h3>Révocation & sauvegarde</h3>
+                      <p>Conservez votre code hors ligne pour révoquer cette clé en cas de besoin.</p>
+                    </div>
+                  </div>
+                  <button type="button" className="recovery-show-button" onClick={handleShowRecoveryCode}>
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                    <span>Voir mon code de récupération</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="ws-flow-section is-last">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">02</span>
+                <span className="ws-section-heading-label">Modules à configurer</span>
+              </div>
+
+              <div className="ws-placeholder-note">
+                <Settings className="w-5 h-5" aria-hidden="true" />
+                <div>
+                  <strong>Espace Paramètres prêt pour votre configuration</strong>
+                  <p>
+                    Vous pourrez y raccorder vos options de rotation de clé, délais de verrouillage et règles de registre.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </WorkspaceTabShell>
+        )}
+
+        {/* ONGLET AIDE & SUPPORT (PRÊT À CONFIGURER) */}
+        {activeTab === 'aide' && (
+          <WorkspaceTabShell
+            tab="aide"
+            headerMeta="Guide FASOLOCK"
+            onNavigateTab={setActiveTab}
+          >
+            <div className="ws-flow-section">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">01</span>
+                <span className="ws-section-heading-label">Prise en main rapide</span>
+              </div>
+
+              <div className="ws-help-list">
+                <div className="ws-help-item">
+                  <span className="ws-step-badge">1</span>
+                  <div>
+                    <strong>Échangez et vérifiez les cartes VERROU</strong>
+                    <p>Importez la carte de votre correspondant dans Contacts et comparez le code SAS.</p>
+                  </div>
+                </div>
+                <div className="ws-help-item">
+                  <span className="ws-step-badge">2</span>
+                  <div>
+                    <strong>Chiffrez et partagez en confiance</strong>
+                    <p>Rédigez votre message ou joignez un document, puis exportez le fichier .vlk.</p>
+                  </div>
+                </div>
+                <div className="ws-help-item">
+                  <span className="ws-step-badge">3</span>
+                  <div>
+                    <strong>Archivez dans votre Coffre local</strong>
+                    <p>Enregistrez vos cryptogrammes authentifiés pour les rouvrir ultérieurement.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="ws-flow-section is-last">
+              <div className="ws-section-header">
+                <span className="ws-step-badge">02</span>
+                <span className="ws-section-heading-label">Canal d’assistance</span>
+              </div>
+
+              <div className="ws-placeholder-note">
+                <HelpCircle className="w-5 h-5" aria-hidden="true" />
+                <div>
+                  <strong>Module Aide & Support prêt pour vos liens et FAQ</strong>
+                  <p>
+                    Ajoutez ici vos canaux d’assistance officiels, documentation interne et procédures de support.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </WorkspaceTabShell>
+        )}
       </main>
 
       <AppFooter />
@@ -1353,7 +1842,7 @@ export default function App() {
             <header className="file-preview-header">
               <div>
                 <h2 id="file-preview-title">Aperçu du fichier</h2>
-                <p>{decryptedFile.name}</p>
+                <p>{decryptedFile.name} · {formatFileSize(decryptedFile.sizeBytes)}</p>
               </div>
               <button
                 type="button"
@@ -1364,10 +1853,48 @@ export default function App() {
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </header>
-            <div className={`file-preview-content ${previewKind === 'image' ? 'image-preview' : 'pdf-preview'}`}>
-              {previewKind === 'image'
-                ? <img src={decryptedFile.url} alt={decryptedFile.name} />
-                : <iframe src={decryptedFile.url} title={`Aperçu de ${decryptedFile.name}`} />}
+            <div className={`file-preview-content ${previewKind}-preview`}>
+              {previewKind === 'image' && (
+                <img src={decryptedFile.dataUrl || decryptedFile.url} alt={decryptedFile.name} />
+              )}
+              {previewKind === 'pdf' && (
+                <object
+                  data={decryptedFile.url}
+                  type="application/pdf"
+                  className="ws-pdf-viewer"
+                  aria-label={`Aperçu PDF de ${decryptedFile.name}`}
+                >
+                  <embed src={decryptedFile.url} type="application/pdf" className="ws-pdf-viewer" />
+                  <div className="ws-preview-fallback">
+                    <FileText className="w-10 h-10" aria-hidden="true" />
+                    <strong>Aperçu PDF intégré indisponible dans ce navigateur</strong>
+                    <p>Téléchargez ou ouvrez le document PDF déchiffré pour le consulter en plein écran.</p>
+                    <a
+                      className="secondary-action-button"
+                      href={decryptedFile.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                      <span>Ouvrir dans un onglet</span>
+                    </a>
+                  </div>
+                </object>
+              )}
+              {previewKind === 'text' && (
+                <pre className="ws-decrypted-doc-pre is-modal">
+                  {decryptedFile.textContent ?? ''}
+                </pre>
+              )}
+              {previewKind === 'document' && (
+                <div className="ws-preview-fallback">
+                  <FileText className="w-12 h-12" aria-hidden="true" />
+                  <strong>{decryptedFile.name}</strong>
+                  <p>
+                    Ce format ({decryptedFile.mimeType}) a été authentifié et déchiffré ({formatFileSize(decryptedFile.sizeBytes)}). Téléchargez-le pour l’ouvrir avec votre application bureautique.
+                  </p>
+                </div>
+              )}
             </div>
             <div className="file-preview-actions">
               <a className="secondary-action-button" href={decryptedFile.url} download={decryptedFile.name}>

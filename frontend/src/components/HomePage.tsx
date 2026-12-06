@@ -174,7 +174,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 2 : Principes cryptographiques */}
+        {/* Section 2 : Principes cryptographiques (4 cartes hexagonales horizontales) */}
         <section id="fonctionnalites" className="fl-section-band fl-band-soft" aria-labelledby="pillars-title">
           <div className="fl-section fl-section-framed">
             <header className="fl-section-heading">
@@ -274,44 +274,44 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 4 : Fonctionnement simple */}
+        {/* Section 4 : Fonctionnement simple (parcours en 3 étapes connectées) */}
         <section id="comment-ca-marche" className="fl-section-band fl-band-soft" aria-labelledby="steps-title">
           <div className="fl-section fl-section-framed">
-            <header className="fl-section-heading fl-section-heading-center">
-              <div className="fl-eyebrow is-dark">
-                <Users className="w-4 h-4" aria-hidden="true" />
-                <span>Fonctionnement simple</span>
-              </div>
-              <h2 id="steps-title">Trois étapes pour sécuriser vos échanges</h2>
-              <p>
-                Créez votre identité en quelques secondes et échangez des contenus scellés avec vos contacts.
-              </p>
-            </header>
+          <header className="fl-section-heading fl-section-heading-center">
+            <div className="fl-eyebrow is-dark">
+              <Users className="w-4 h-4" aria-hidden="true" />
+              <span>Fonctionnement simple</span>
+            </div>
+            <h2 id="steps-title">Trois étapes pour sécuriser vos échanges</h2>
+            <p>
+              Créez votre identité en quelques secondes et échangez des contenus scellés avec vos contacts.
+            </p>
+          </header>
 
-            <ol className="fl-steps-grid">
-              {WORKFLOW_STEPS.map(step => (
-                <li key={step.id} className="fl-step-card">
-                  <div className="fl-step-head">
-                    <span className="fl-step-icon" aria-hidden="true">
-                      {renderLandingIcon(step.icon, 'w-6 h-6')}
-                    </span>
-                    <div className="fl-step-badge-group">
-                      <span className="fl-step-phase">{step.phase}</span>
-                      <span className="fl-step-num" aria-hidden="true">{step.number}</span>
-                    </div>
+          <ol className="fl-steps-grid">
+            {WORKFLOW_STEPS.map(step => (
+              <li key={step.id} className="fl-step-card">
+                <div className="fl-step-head">
+                  <span className="fl-step-icon" aria-hidden="true">
+                    {renderLandingIcon(step.icon, 'w-6 h-6')}
+                  </span>
+                  <div className="fl-step-badge-group">
+                    <span className="fl-step-phase">{step.phase}</span>
+                    <span className="fl-step-num" aria-hidden="true">{step.number}</span>
                   </div>
+                </div>
 
-                  <h3>{step.title}</h3>
-                  <span className="fl-step-rule" aria-hidden="true" />
-                  <p>{step.description}</p>
+                <h3>{step.title}</h3>
+                <span className="fl-step-rule" aria-hidden="true" />
+                <p>{step.description}</p>
 
-                  <div className="fl-step-footer">
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    <span>{step.outcome}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                <div className="fl-step-footer">
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{step.outcome}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
 
             <div className="fl-steps-cta">
               <button type="button" onClick={onOpenLogin} className="fl-btn-primary">

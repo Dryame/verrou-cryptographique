@@ -3,10 +3,8 @@ export function publicAsset(path: string): string {
   const normalizedBase =
     rawBase.startsWith('/') || rawBase.startsWith('http') || rawBase.startsWith('./')
       ? rawBase
-      : '/' + rawBase;
-  const cleanBase = normalizedBase.endsWith('/') ? normalizedBase : normalizedBase + '/';
-  const cleanPath = path.startsWith('/') ? path.slice(1) : path;
-  return cleanBase + cleanPath;
+      : `/${rawBase}`;
+  return `${normalizedBase.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 }
 
 export type PillarIconKey = 'lock' | 'shield' | 'file' | 'zap' | 'users' | 'key';
