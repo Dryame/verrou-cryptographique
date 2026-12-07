@@ -6,7 +6,7 @@ import {
   Eye, EyeOff, Trash2, X,
   CheckCircle2, Mail, MailOpen,
   MessageSquare, Settings, HelpCircle, KeyRound,
-  Camera, CheckCheck, FileText, Image as ImageIcon, Search, ExternalLink
+  Camera, CheckCheck, FileText, Image as ImageIcon, Search, ExternalLink, Menu
 } from 'lucide-react';
 import { AppFooter, FasoLockLogo, ShareOptions } from './components/BrandChrome';
 import { HomePage } from './components/HomePage';
@@ -215,6 +215,7 @@ export default function App() {
   const [showHome, setShowHome] = useState(true);
   const [showRecovery, setShowRecovery] = useState(false);
   const [activeTab,       setActiveTab]        = useState<WorkspaceTabId>('chiffrer');
+  const [isSidebarOpen,   setIsSidebarOpen]    = useState(false);
   const [sessionUsername, setSessionUsername]  = useState('');
   const [profil, setProfil] = useState<ProfilLocal | null>(null);
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
@@ -455,6 +456,7 @@ export default function App() {
     setRecoveryCodeInput('');
     setHasConfirmedRecoveryCode(false);
     setProfil(null);
+    setIsSidebarOpen(false);
     setShowHome(true);
   };
 
@@ -843,11 +845,24 @@ export default function App() {
     <div className="verrou-app">
       <header className="ws-navbar">
         <div className="ws-navbar-inner">
-          <div className="ws-navbar-context">
-            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Espace sécurisé</span>
-            <span className="ws-navbar-sep" aria-hidden="true">·</span>
-            <strong>{WORKSPACE_TAB_CONFIG[activeTab].navLabel}</strong>
+          <div className="ws-navbar-left">
+            <button
+              type="button"
+              className="ws-menu-toggle"
+              onClick={() => setIsSidebarOpen(open => !open)}
+              aria-expanded={isSidebarOpen}
+              aria-controls="ws-sidebar-drawer"
+              aria-label={isSidebarOpen ? 'Fermer le menu latéral' : 'Ouvrir le menu latéral'}
+            >
+              <Menu className="w-4 h-4" aria-hidden="true" />
+              <span>Menu</span>
+            </button>
+            <div className="ws-navbar-context">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span className="ws-navbar-prefix">Espace sécurisé</span>
+              <span className="ws-navbar-sep" aria-hidden="true">·</span>
+              <strong>{WORKSPACE_TAB_CONFIG[activeTab].navLabel}</strong>
+            </div>
           </div>
 
           <div className="ws-user-actions">
@@ -907,13 +922,28 @@ export default function App() {
           </div>
         )}
 
+        <WorkspaceTabShell
+          tab={activeTab}
+          headerMeta={
+            activeTab === 'chiffrer'
+              ? (encryptCount > 0 ? `${encryptCount} message(s) chiffré(s)` : 'Prêt au chiffrement')
+              : activeTab === 'dechiffrer'
+                ? (decryptedText ? 'Contenu vérifié' : 'Signature Ed25519')
+                : activeTab === 'contacts'
+                  ? `${contacts.length} contact(s)`
+                  : activeTab === 'coffre'
+                    ? `${vaultEntries.length} archive(s)`
+                    : activeTab === 'parametres'
+                      ? sessionUsername
+                      : 'Guide FASOLOCK'
+          }
+          isSidebarOpen={isSidebarOpen}
+          onCloseSidebar={() => setIsSidebarOpen(false)}
+          onNavigateTab={setActiveTab}
+        >
         {/* ONGLET CHIFFRER */}
         {activeTab === 'chiffrer' && (
-          <WorkspaceTabShell
-            tab="chiffrer"
-            headerMeta={encryptCount > 0 ? `${encryptCount} message(s) chiffré(s)` : 'Prêt au chiffrement'}
-            onNavigateTab={setActiveTab}
-          >
+          <>
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
@@ -1156,16 +1186,12 @@ export default function App() {
                 </div>
               </div>
             )}
-          </WorkspaceTabShell>
+          </>
         )}
 
         {/* ONGLET DÉCHIFFRER */}
         {activeTab === 'dechiffrer' && (
-          <WorkspaceTabShell
-            tab="dechiffrer"
-            headerMeta={decryptedText ? 'Contenu vérifié' : 'Signature Ed25519'}
-            onNavigateTab={setActiveTab}
-          >
+          <>
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
@@ -1343,16 +1369,12 @@ export default function App() {
                 )}
               </div>
             )}
-          </WorkspaceTabShell>
+          </>
         )}
 
         {/* ONGLET CONTACTS */}
         {activeTab === 'contacts' && (
-          <WorkspaceTabShell
-            tab="contacts"
-            headerMeta={`${contacts.length} contact(s)`}
-            onNavigateTab={setActiveTab}
-          >
+          <>
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
@@ -1575,16 +1597,12 @@ export default function App() {
                 </div>
               )}
             </div>
-          </WorkspaceTabShell>
+          </>
         )}
 
         {/* ONGLET COFFRE */}
         {activeTab === 'coffre' && (
-          <WorkspaceTabShell
-            tab="coffre"
-            headerMeta={`${vaultEntries.length} archive(s)`}
-            onNavigateTab={setActiveTab}
-          >
+          <>
             {vaultNotice && <p className="vault-notice" role="status">{vaultNotice}</p>}
 
             <div className="ws-flow-section is-last">
@@ -1660,16 +1678,12 @@ export default function App() {
                 </>
               )}
             </div>
-          </WorkspaceTabShell>
+          </>
         )}
 
         {/* ONGLET PARAMÈTRES (PROFIL PHOTO + CONFIG) */}
         {activeTab === 'parametres' && (
-          <WorkspaceTabShell
-            tab="parametres"
-            headerMeta={sessionUsername}
-            onNavigateTab={setActiveTab}
-          >
+          <>
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
@@ -1772,16 +1786,12 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </WorkspaceTabShell>
+          </>
         )}
 
         {/* ONGLET AIDE & SUPPORT (PRÊT À CONFIGURER) */}
         {activeTab === 'aide' && (
-          <WorkspaceTabShell
-            tab="aide"
-            headerMeta="Guide FASOLOCK"
-            onNavigateTab={setActiveTab}
-          >
+          <>
             <div className="ws-flow-section">
               <div className="ws-section-header">
                 <span className="ws-step-badge">01</span>
@@ -1829,8 +1839,9 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </WorkspaceTabShell>
+          </>
         )}
+        </WorkspaceTabShell>
       </main>
 
       <AppFooter />

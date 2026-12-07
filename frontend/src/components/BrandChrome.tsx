@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { FOOTER_RESOURCE_LINKS, publicAsset } from '../data/landingContent';
+import { ResilientImage } from './ResilientImage';
 
 const LOGO_CANDIDATES = [
   '/assets/aistudio/Logo_87a41d28.png',
@@ -9,46 +9,39 @@ const LOGO_CANDIDATES = [
 ] as const;
 
 export function FasoLockLogo({ inverted = false }: { inverted?: boolean }) {
-  const [srcIndex, setSrcIndex] = useState(0);
-  const currentSrc = LOGO_CANDIDATES[srcIndex];
-
   return (
     <span className={`faso-logo ${inverted ? 'is-inverted' : ''}`}>
-      {currentSrc ? (
-        <img
-          src={currentSrc}
-          alt="FASOLOCK — Sécurité. Confiance. Souveraineté."
-          className="faso-logo-img"
-          onError={() => {
-            setSrcIndex(prev => prev + 1);
-          }}
-        />
-      ) : (
-        <>
-          <span className="faso-logo-mark" aria-hidden="true">
-            <svg viewBox="0 0 36 40" fill="none">
-              <path
-                d="M18 2L4 8.2V19.1C4 28.4 9.9 36.1 18 38.5C26.1 36.1 32 28.4 32 19.1V8.2L18 2Z"
-                fill="#0A4526"
-                stroke="#F2B705"
-                strokeWidth="2.4"
-              />
-              <rect x="12.5" y="17.5" width="11" height="9" rx="2" fill="#F2B705" />
-              <path
-                d="M14.5 17.5V14.8C14.5 12.9 16.1 11.4 18 11.4C19.9 11.4 21.5 12.9 21.5 14.8V17.5"
-                stroke="#F2B705"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              <circle cx="18" cy="21.8" r="1.35" fill="#0A4526" />
-            </svg>
-          </span>
-          <span className="faso-logo-wordmark">
-            <span className="faso-word-faso">FASO</span>
-            <span className="faso-word-lock">LOCK</span>
-          </span>
-        </>
-      )}
+      <ResilientImage
+        sources={LOGO_CANDIDATES}
+        alt="FASOLOCK — Sécurité. Confiance. Souveraineté."
+        className="faso-logo-img"
+        fallback={
+          <>
+            <span className="faso-logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 36 40" fill="none">
+                <path
+                  d="M18 2L4 8.2V19.1C4 28.4 9.9 36.1 18 38.5C26.1 36.1 32 28.4 32 19.1V8.2L18 2Z"
+                  fill="#0A4526"
+                  stroke="#F2B705"
+                  strokeWidth="2.4"
+                />
+                <rect x="12.5" y="17.5" width="11" height="9" rx="2" fill="#F2B705" />
+                <path
+                  d="M14.5 17.5V14.8C14.5 12.9 16.1 11.4 18 11.4C19.9 11.4 21.5 12.9 21.5 14.8V17.5"
+                  stroke="#F2B705"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <circle cx="18" cy="21.8" r="1.35" fill="#0A4526" />
+              </svg>
+            </span>
+            <span className="faso-logo-wordmark">
+              <span className="faso-word-faso">FASO</span>
+              <span className="faso-word-lock">LOCK</span>
+            </span>
+          </>
+        }
+      />
     </span>
   );
 }

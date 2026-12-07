@@ -28,6 +28,13 @@ import {
   type PillarIconKey
 } from '../data/landingContent';
 import { AppFooter, FasoLockLogo } from './BrandChrome';
+import { ResilientImage } from './ResilientImage';
+import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
+
+const HERO_IMAGE_CANDIDATES = [
+  publicAsset('images/profil.png'),
+  publicAsset('images/accueil.png')
+] as const;
 
 interface HomePageProps {
   onOpenLogin: () => void;
@@ -81,13 +88,7 @@ function renderSovereigntyIcon(icon: 'key' | 'shield' | 'refresh') {
   }
 }
 
-function handleImageFallback(event: React.SyntheticEvent<HTMLImageElement>) {
-  const target = event.currentTarget;
-  if (!target.dataset.fallbackApplied) {
-    target.dataset.fallbackApplied = '1';
-    target.src = publicAsset('images/accueil.png');
-  }
-}
+
 
 export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
   const [contactSenderName, setContactSenderName] = useState('');
@@ -172,11 +173,9 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             </div>
 
             <div className="fl-hero-media">
-              <img
-                src={publicAsset('images/profil.png')}
+              <ResilientImage
+                sources={HERO_IMAGE_CANDIDATES}
                 alt="Bouclier et cadenas cryptographique FASOLOCK au Burkina Faso"
-                referrerPolicy="no-referrer"
-                onError={handleImageFallback}
               />
             </div>
           </div>
@@ -227,11 +226,9 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           <div className="fl-section">
             <div className="fl-sovereignty-shell fl-showcase-grid">
               <div className="fl-sovereignty-visual">
-                <img
-                  src={publicAsset('images/chiffrement.png')}
+                <ResilientImage
+                  sources={CHIFFREMENT_IMAGE_CANDIDATES}
                   alt="Coffre et clé cryptographique souveraine FASOLOCK"
-                  referrerPolicy="no-referrer"
-                  onError={handleImageFallback}
                 />
                 <svg
                   className="fl-sovereignty-diagonal"
