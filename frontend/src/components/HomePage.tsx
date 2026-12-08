@@ -31,11 +31,6 @@ import { AppFooter, FasoLockLogo } from './BrandChrome';
 import { ResilientImage } from './ResilientImage';
 import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
 
-const HERO_IMAGE_CANDIDATES = [
-  publicAsset('images/profil.png'),
-  publicAsset('images/accueil.png')
-] as const;
-
 interface HomePageProps {
   onOpenLogin: () => void;
   onOpenRecovery: () => void;
@@ -88,8 +83,6 @@ function renderSovereigntyIcon(icon: 'key' | 'shield' | 'refresh') {
   }
 }
 
-
-
 export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
   const [contactSenderName, setContactSenderName] = useState('');
   const [contactSenderEmail, setContactSenderEmail] = useState('');
@@ -122,6 +115,10 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
     setContactBody('');
   };
 
+  const heroBackgroundStyle: React.CSSProperties = {
+    backgroundImage: `linear-gradient(108deg, rgba(2, 24, 13, 0.92) 0%, rgba(4, 38, 20, 0.80) 48%, rgba(4, 38, 20, 0.56) 100%), url('${publicAsset('images/profil.png')}'), url('${publicAsset('images/accueil.png')}')`
+  };
+
   return (
     <div className="verrou-app">
       <header className="fl-header">
@@ -144,14 +141,11 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
       </header>
 
       <main className="fl-landing-main">
-        {/* Section 1 : Hero */}
-        <section id="accueil" className="fl-hero">
-          <div className="fl-hero-inner">
+        {/* Section 1 : Hero plein arrière-plan propre */}
+        <section id="accueil" className="fl-hero fl-hero-bg" style={heroBackgroundStyle}>
+          <div className="fl-hero-inner is-fullbg">
             <div className="fl-hero-copy">
-              <div className="fl-eyebrow">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>Sécurité numérique souveraine</span>
-              </div>
+              <p className="fl-eyebrow">Sécurité numérique souveraine</p>
               <h1>
                 Vos données. Vos clés.
                 <span>Votre souveraineté.</span>
@@ -171,24 +165,14 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                 </a>
               </div>
             </div>
-
-            <div className="fl-hero-media">
-              <ResilientImage
-                sources={HERO_IMAGE_CANDIDATES}
-                alt="Bouclier et cadenas cryptographique FASOLOCK au Burkina Faso"
-              />
-            </div>
           </div>
         </section>
 
-        {/* Section 2 : Principes cryptographiques (4 cartes hexagonales horizontales) */}
+        {/* Section 2 : Principes cryptographiques (architecture claire et fluide sur mobile) */}
         <section id="fonctionnalites" className="fl-section-band fl-band-soft" aria-labelledby="pillars-title">
           <div className="fl-section fl-section-framed">
             <header className="fl-section-heading">
-              <div className="fl-eyebrow is-dark">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>Principes cryptographiques</span>
-              </div>
+              <p className="fl-eyebrow is-dark">Principes cryptographiques</p>
               <h2 id="pillars-title">Une protection conçue pour la confidentialité réelle</h2>
               <p>
                 Chaque échange est chiffré et signé localement avant de quitter votre navigateur.
@@ -198,21 +182,18 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <div className="fl-pillars-grid">
               {CRYPTO_PILLARS.map(pillar => (
                 <article key={pillar.id} className="fl-pillar-card">
-                  <div className="fl-pillar-stage">
-                    <div className="fl-pillar-hex-shadow" aria-hidden="true">
-                      <div className="fl-pillar-hex">
-                        <span className="fl-pillar-diamond">
-                          {renderLandingIcon(pillar.icon, 'w-5 h-5')}
-                        </span>
-                      </div>
+                  <div className="fl-pillar-head">
+                    <span className="fl-pillar-icon-box" aria-hidden="true">
+                      {renderLandingIcon(pillar.icon, 'w-5 h-5')}
+                    </span>
+                    <div className="fl-pillar-meta">
+                      <span className="fl-pillar-index">{pillar.number}</span>
+                      <span className="fl-pillar-kicker">{pillar.kicker}</span>
                     </div>
-                    <span className="fl-pillar-index" aria-hidden="true">{pillar.number}</span>
                   </div>
 
                   <div className="fl-pillar-body">
-                    <span className="fl-pillar-kicker">{pillar.kicker}</span>
                     <h3>{pillar.title}</h3>
-                    <span className="fl-pillar-rule" aria-hidden="true" />
                     <p>{pillar.description}</p>
                   </div>
                 </article>
@@ -249,10 +230,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
               </div>
 
               <div className="fl-showcase-copy">
-                <div className="fl-sovereignty-tag">
-                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>Souveraineté & Contrôle</span>
-                </div>
+                <p className="fl-eyebrow is-dark">Souveraineté &amp; Contrôle</p>
                 <h2 id="sovereignty-title">
                   Le verrou numérique de référence au{' '}
                   <span className="fl-highlight-burkina">Burkina Faso.</span>
@@ -279,44 +257,40 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 4 : Fonctionnement simple (parcours en 3 étapes connectées) */}
+        {/* Section 4 : Fonctionnement simple (parcours épuré en 3 étapes) */}
         <section id="comment-ca-marche" className="fl-section-band fl-band-soft" aria-labelledby="steps-title">
           <div className="fl-section fl-section-framed">
-          <header className="fl-section-heading fl-section-heading-center">
-            <div className="fl-eyebrow is-dark">
-              <Users className="w-4 h-4" aria-hidden="true" />
-              <span>Fonctionnement simple</span>
-            </div>
-            <h2 id="steps-title">Trois étapes pour sécuriser vos échanges</h2>
-            <p>
-              Créez votre identité en quelques secondes et échangez des contenus scellés avec vos contacts.
-            </p>
-          </header>
+            <header className="fl-section-heading fl-section-heading-center">
+              <p className="fl-eyebrow is-dark">Fonctionnement simple</p>
+              <h2 id="steps-title">Trois étapes pour sécuriser vos échanges</h2>
+              <p>
+                Créez votre identité en quelques secondes et échangez des contenus scellés avec vos contacts.
+              </p>
+            </header>
 
-          <ol className="fl-steps-grid">
-            {WORKFLOW_STEPS.map(step => (
-              <li key={step.id} className="fl-step-card">
-                <div className="fl-step-head">
-                  <span className="fl-step-icon" aria-hidden="true">
-                    {renderLandingIcon(step.icon, 'w-6 h-6')}
-                  </span>
-                  <div className="fl-step-badge-group">
-                    <span className="fl-step-phase">{step.phase}</span>
-                    <span className="fl-step-num" aria-hidden="true">{step.number}</span>
+            <ol className="fl-steps-grid">
+              {WORKFLOW_STEPS.map(step => (
+                <li key={step.id} className="fl-step-card">
+                  <div className="fl-step-head">
+                    <span className="fl-step-icon" aria-hidden="true">
+                      {renderLandingIcon(step.icon, 'w-5 h-5')}
+                    </span>
+                    <div className="fl-step-meta">
+                      <span className="fl-step-phase">{step.phase}</span>
+                      <span className="fl-step-num" aria-hidden="true">{step.number}</span>
+                    </div>
                   </div>
-                </div>
 
-                <h3>{step.title}</h3>
-                <span className="fl-step-rule" aria-hidden="true" />
-                <p>{step.description}</p>
+                  <h3>{step.title}</h3>
+                  <p>{step.description}</p>
 
-                <div className="fl-step-footer">
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>{step.outcome}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
+                  <div className="fl-step-footer">
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>{step.outcome}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
 
             <div className="fl-steps-cta">
               <button type="button" onClick={onOpenLogin} className="fl-btn-primary">
@@ -328,53 +302,53 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 5 : Questions fréquentes */}
+        {/* Section 5 : Questions fréquentes (visuel dédié + accordéon éditorial) */}
         <section id="faq" className="fl-section-band fl-band-white" aria-labelledby="faso-faq-title">
-          <div className="fl-section fl-section-framed fl-faq-radial-layout">
-            <div className="fl-faq-hub-col">
-              <div className="fl-faq-hub-ring">
-                <div className="fl-faq-hub-core">
-                  <span className="fl-faq-hub-kicker">Questions fréquentes</span>
-                  <h2 id="faso-faq-title">Tout comprendre sur votre sécurité</h2>
-                  <p>Réponses essentielles sur vos clés locales, la confidentialité et la révocation.</p>
-                  <button type="button" onClick={onOpenRecovery} className="fl-btn-gold">
-                    <KeyRound className="w-4 h-4" aria-hidden="true" />
-                    <span>Révoquer une clé</span>
-                  </button>
-                </div>
+          <div className="fl-section fl-section-framed fl-faq-layout">
+            <div className="fl-faq-media-col">
+              <div className="fl-faq-visual-card">
+                <ResilientImage
+                  sources={[publicAsset('assets/aistudio/questions_46fabb2c.png'), publicAsset('images/accueil.png')]}
+                  alt="Illustration Questions fréquentes FASOLOCK — Tout comprendre sur votre sécurité"
+                />
               </div>
             </div>
 
-            <div className="fl-faq-steps-list">
-              {FAQ_ENTRIES.map(entry => (
-                <details key={entry.id} className="fl-faq-step-item">
-                  <summary className="fl-faq-step-summary">
-                    <span className="fl-faq-step-medallion" aria-hidden="true">
-                      {renderLandingIcon(entry.icon, 'w-5 h-5')}
-                    </span>
-                    <span className="fl-faq-step-bar">
-                      <span className="fl-faq-step-num">{entry.number}</span>
-                      <span className="fl-faq-step-title">{entry.question}</span>
-                      <span className="fl-faq-plus" aria-hidden="true">
+            <div className="fl-faq-content">
+              <header className="fl-faq-header">
+                <p className="fl-eyebrow is-dark">Questions fréquentes</p>
+                <h2 id="faso-faq-title">Réponses essentielles sur vos clés et votre souveraineté</h2>
+                <p>
+                  Gestion locale par Argon2id, signature Ed25519 et révocation autonome sans serveur tiers.
+                </p>
+              </header>
+
+              <div className="fl-faq-list">
+                {FAQ_ENTRIES.map((entry, idx) => (
+                  <details key={entry.id} className="fl-faq-item" open={idx === 0}>
+                    <summary className="fl-faq-summary">
+                      <span className="fl-faq-num">{entry.number}</span>
+                      <span className="fl-faq-question">{entry.question}</span>
+                      <span className="fl-faq-toggle" aria-hidden="true">
                         <Plus className="w-4 h-4" />
                       </span>
-                    </span>
-                  </summary>
-                  <div className="fl-faq-step-body">
-                    <p>
-                      {entry.answer}
-                      {entry.actionLabel && (
-                        <>
-                          {' '}
-                          <button type="button" onClick={onOpenRecovery} className="fl-inline-link-btn">
-                            {entry.actionLabel}
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </details>
-              ))}
+                    </summary>
+                    <div className="fl-faq-answer">
+                      <p>
+                        {entry.answer}
+                        {entry.actionLabel && (
+                          <>
+                            {' '}
+                            <button type="button" onClick={onOpenRecovery} className="fl-inline-link-btn">
+                              {entry.actionLabel}
+                            </button>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </details>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -383,10 +357,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
         <section id="contactez-nous" className="fl-section-band fl-band-soft" aria-labelledby="contact-section-title">
           <div className="fl-section fl-section-framed fl-contact-section">
             <header className="fl-section-heading fl-section-heading-center">
-              <div className="fl-eyebrow is-dark">
-                <Mail className="w-4 h-4" aria-hidden="true" />
-                <span>Contactez-nous</span>
-              </div>
+              <p className="fl-eyebrow is-dark">Contactez-nous</p>
               <h2 id="contact-section-title">Discutons de vos besoins de sécurité</h2>
               <p>
                 Une question sur FASOLOCK, un déploiement ou un accompagnement ? Envoyez-nous un message directement.

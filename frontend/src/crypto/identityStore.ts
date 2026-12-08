@@ -158,6 +158,12 @@ export async function confirmerSauvegardeCodeRecuperation(username: string): Pro
   await db.put('identities', { ...record, recoveryAcknowledged: true }, username);
 }
 
+export async function verifierIdentiteLocaleExiste(username: string): Promise<boolean> {
+  const db = await ouvrirBase();
+  const record = await db.get('identities', username);
+  return Boolean(record);
+}
+
 export async function supprimerIdentiteLocaleParEmpreinte(empreinte: string): Promise<void> {
   const sodium = await getSodium();
   const db = await ouvrirBase();

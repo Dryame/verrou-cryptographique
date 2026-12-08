@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 interface ResilientImageProps {
   sources: readonly string[];
@@ -15,10 +15,12 @@ export function ResilientImage({
 }: ResilientImageProps) {
   const sourceKey = sources.join('|');
   const [srcIndex, setSrcIndex] = useState(0);
+  const [prevSourceKey, setPrevSourceKey] = useState(sourceKey);
 
-  useEffect(() => {
+  if (sourceKey !== prevSourceKey) {
+    setPrevSourceKey(sourceKey);
     setSrcIndex(0);
-  }, [sourceKey]);
+  }
 
   const currentSrc = sources[srcIndex];
 

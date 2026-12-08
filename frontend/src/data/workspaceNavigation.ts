@@ -25,13 +25,13 @@ export interface WorkspaceNavSection {
 }
 
 export const CHIFFREMENT_IMAGE_CANDIDATES = [
-  '/assets/aistudio/chiffrement_14549487.png',
+  publicAsset('assets/aistudio/chiffrement_14549487.png'),
   publicAsset('images/chiffrement.png'),
   publicAsset('images/accueil.png')
 ] as const;
 
 export const DECHIFFREMENT_IMAGE_CANDIDATES = [
-  '/assets/aistudio/dechiffrement_a194ac21.png',
+  publicAsset('assets/aistudio/dechiffrement_a194ac21.png'),
   publicAsset('images/dechiffrement.png'),
   publicAsset('images/accueil.png')
 ] as const;
@@ -66,8 +66,8 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarLabel: 'Chiffrer',
     sidebarSublabel: 'Messages & fichiers .vlk',
     imageCandidates: CHIFFREMENT_IMAGE_CANDIDATES,
-    cardTitle: 'Chiffrer un message',
-    cardSubtitle: 'Saisissez votre message et choisissez un destinataire pour le chiffrer.',
+    cardTitle: 'Chiffrer un échange',
+    cardSubtitle: 'Choisissez un destinataire puis rédigez votre message ou joignez un document.',
     whyTitle: 'Pourquoi chiffrer ?',
     whyLead: 'Le chiffrement protège vos messages et fichiers contre tout accès non autorisé.',
     whyPoints: [
@@ -81,16 +81,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Déchiffrement',
     sidebarLabel: 'Déchiffrer',
-    sidebarSublabel: 'Lecture & vérification',
+    sidebarSublabel: 'Lecture & visionneuse',
     imageCandidates: DECHIFFREMENT_IMAGE_CANDIDATES,
-    cardTitle: 'Déchiffrer un message',
-    cardSubtitle: 'Importez un fichier .vlk ou collez le message chiffré pour le déchiffrer.',
+    cardTitle: 'Déchiffrer un échange',
+    cardSubtitle: 'Importez un fichier .vlk ou collez le message chiffré pour le lire et l’apercevoir.',
     whyTitle: 'Pourquoi vérifier ?',
-    whyLead: 'Chaque contenu est authentifié localement par signature Ed25519 avant toute lecture.',
+    whyLead: 'Chaque contenu est authentifié localement par signature numérique avant toute lecture.',
     whyPoints: [
       'Ouverture instantanée',
       'Authenticité contrôlée',
-      'Aucune trace serveur'
+      'Archivage paramétrable'
     ]
   },
   contacts: {
@@ -98,16 +98,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Contacts',
     sidebarLabel: 'Contacts',
-    sidebarSublabel: 'Annuaire & codes SAS',
+    sidebarSublabel: 'Annuaire & ajout',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
-    cardTitle: 'Carnet de contacts',
-    cardSubtitle: 'Partagez votre clé publique et validez l’empreinte de vos correspondants.',
-    whyTitle: 'Pourquoi valider ?',
-    whyLead: 'Le code SAS garantit que la clé publique appartient réellement à votre interlocuteur.',
+    cardTitle: 'Contacts',
+    cardSubtitle: 'Consultez votre répertoire local et enregistrez de nouveaux correspondants VERROU.',
+    whyTitle: 'Annuaire local',
+    whyLead: 'Gérez vos correspondants en un seul endroit.',
     whyPoints: [
-      'Identités vérifiées SAS',
-      'Contrôle de révocation',
-      'Échanges sans intermédiaire'
+      'Affichage direct',
+      'Ajout par carte VERROU',
+      'Vérification en arrière-plan'
     ]
   },
   coffre: {
@@ -115,16 +115,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Coffre sécurisé',
     sidebarLabel: 'Coffre',
-    sidebarSublabel: 'Archives locales scellées',
+    sidebarSublabel: 'Classé par type & contact',
     imageCandidates: [publicAsset('images/coffre.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Coffre d’archives',
-    cardSubtitle: 'Conservez et rouvrez vos cryptogrammes scellés localement dans votre navigateur.',
+    cardSubtitle: 'Retrouvez vos documents, images et messages classés par type et par contact associé.',
     whyTitle: 'Pourquoi le coffre ?',
-    whyLead: 'Seuls vos cryptogrammes authentifiés restent stockés localement sous votre contrôle.',
+    whyLead: 'Seuls vos cryptogrammes authentifiés restent stockés localement et triés selon vos préférences.',
     whyPoints: [
-      'Aucune donnée en clair',
-      'Réouverture en un clic',
-      'Lié à votre empreinte'
+      'Classement par type & contact',
+      'Archivage auto paramétrable',
+      'Réouverture en un clic'
     ]
   },
   parametres: {
@@ -133,14 +133,14 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     navLabel: 'Paramètres',
     sidebarLabel: 'Paramètres',
     imageCandidates: [publicAsset('images/profil.png'), publicAsset('images/accueil.png')],
-    cardTitle: 'Paramètres de sécurité',
-    cardSubtitle: 'Consultez votre identité locale et préparez vos préférences de sécurité.',
-    whyTitle: 'Souveraineté locale',
-    whyLead: 'Vos clés privées Argon2id et Ed25519 restent exclusivement dérivées sur votre appareil.',
+    cardTitle: 'Paramètres',
+    cardSubtitle: 'Centralisez votre profil, clé publique VERROU, confidentialité et archivage automatique.',
+    whyTitle: 'Contrôle total',
+    whyLead: 'Vos clés, votre code de récupération et l’archivage automatique sont centralisés ici.',
     whyPoints: [
-      'Clés locales chiffrées',
-      'Révocation hors ligne',
-      'Configuration modulable'
+      'Clé publique & récupération',
+      'Archivage auto activable',
+      'Verrouillage d’inactivité'
     ]
   },
   aide: {
@@ -150,13 +150,13 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarLabel: 'Aide & Support',
     imageCandidates: [publicAsset('images/accueil.png')],
     cardTitle: 'Aide & Support',
-    cardSubtitle: 'Bonnes pratiques et repères essentiels pour vos échanges chiffrés FASOLOCK.',
+    cardSubtitle: 'Guide d’utilisation claire et coordonnées d’assistance directe FASOLOCK.',
     whyTitle: 'Accompagnement sûr',
-    whyLead: 'Retrouvez les étapes clés pour protéger, partager et révoquer vos accès en autonomie.',
+    whyLead: 'Retrouvez les étapes clés pour échanger, archiver et révoquer vos accès en autonomie.',
     whyPoints: [
-      'Échanges guidés en 3 étapes',
-      'Vérification SAS simplifiée',
-      'Support prêt à configurer'
+      'Contacts directs sans jargon',
+      'Visionneuse intégrée',
+      'Support humain réactif'
     ]
   }
 };

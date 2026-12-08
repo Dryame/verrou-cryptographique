@@ -1,0 +1,6 @@
+{
+  "name": "Verrou Cryptographique",
+  "description": "Application de messagerie et de registre d'identités chiffrés de bout en bout, avec clés conservées exclusivement sur votre appareil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -34,10 +34,25 @@ function apiUrl(path: string): string {
   return `${baseUrl.toString().replace(/\/+$/, '')}${path}`;
 }
 
-function isStaticHostFallbackResponse(response: Response): boolean {
+function shouldUseLocalRegistryFallback(response: Response): boolean {
+  if (API_BASE_URL !== '/') {
+    return false;
+  }
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
   const isJson = contentType.includes('application/json');
-  return !isJson && (response.status === 404 || response.status === 405 || response.status === 501);
+  if (isJson) {
+    return false;
+  }
+  return (
+    response.ok ||
+    response.status === 404 ||
+    response.status === 405 ||
+    response.status === 500 ||
+    response.status === 501 ||
+    response.status === 502 ||
+    response.status === 503 ||
+    response.status === 504
+  );
 }
 
 function readLocalRegistry(): Record<string, LocalRegistryRecord> {
@@ -147,8 +162,27 @@ async function messageErreur(response: Response, fallback: string): Promise<stri
   try {
     const text = await response.text();
     const body = JSON.parse(text);
-    if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
-      return body.detail;
+    if (body && typeof body === 'object') {
+      if ('detail' in body) {
+        if (typeof body.detail === 'string' && body.detail.trim()) {
+          return body.detail;
+        }
+        if (Array.isArray(body.detail) && body.detail.length > 0) {
+          const messages = body.detail
+            .map((item: unknown) =>
+              item && typeof item === 'object' && 'msg' in item && typeof item.msg === 'string'
+                ? item.msg
+                : ''
+            )
+            .filter(Boolean);
+          if (messages.length > 0) {
+            return messages.join(' ');
+          }
+        }
+      }
+      if ('message' in body && typeof body.message === 'string' && body.message.trim()) {
+        return body.message;
+      }
     }
   } catch {
     // Si le serveur renvoie du HTML ou du texte brut, on ignore
@@ -189,7 +223,7 @@ export async function enregistrerIdentite(profil: ProfilLocal): Promise<void> {
     throw new Error('Impossible de joindre le registre de sécurité.');
   }
 
-  if (isStaticHostFallbackResponse(response)) {
+  if (shouldUseLocalRegistryFallback(response)) {
     await enregistrerIdentiteLocal(profil, clePubRevoquationHex);
     return;
   }
@@ -213,7 +247,7 @@ export async function verifierIdentiteActive(contact: ContactKeys): Promise<void
     throw new Error('Impossible de vérifier le statut de cette identité.');
   }
 
-  if (isStaticHostFallbackResponse(response)) {
+  if (shouldUseLocalRegistryFallback(response)) {
     await verifierIdentiteActiveLocal(contact);
     return;
   }
@@ -291,7 +325,7 @@ export async function revoquerIdentite(codeRecuperation: string): Promise<string
     throw new Error('Impossible de joindre le registre pour révoquer cette identité.');
   }
 
-  if (isStaticHostFallbackResponse(response)) {
+  if (shouldUseLocalRegistryFallback(response)) {
     return revoquerIdentiteLocal(empreinte, clePubRevoquationHex);
   }
 

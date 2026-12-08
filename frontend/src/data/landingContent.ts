@@ -65,17 +65,17 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
   {
     id: 'zero-knowledge',
     number: '02',
-    kicker: 'Argon2id local',
+    kicker: 'Clés locales',
     title: 'Zéro connaissance serveur',
     description:
-      'Vos clés privées restent dérivées et chiffrées sur votre appareil via Argon2id.',
+      'Vos clés privées restent générées et chiffrées exclusivement sur votre appareil.',
     icon: 'shield'
   },
   {
-    id: 'ed25519',
+    id: 'signature-locale',
     number: '03',
-    kicker: 'Intégrité Ed25519',
-    title: 'Intégrité vérifiable Ed25519',
+    kicker: 'Intégrité vérifiée',
+    title: 'Intégrité et authenticité vérifiables',
     description:
       'Chaque message et fichier (.vlk) est authentifié avant toute ouverture.',
     icon: 'file'
@@ -127,7 +127,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Créez votre identité locale',
     description:
       'Choisissez un nom d’utilisateur et une phrase secrète. Conservez votre code de récupération hors ligne en lieu sûr.',
-    outcome: 'Clés dérivées localement via Argon2id',
+    outcome: 'Clés générées localement sur votre appareil',
     icon: 'key'
   },
   {
@@ -166,7 +166,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     number: '02',
     question: 'Qui a accès à mes clés privées et où sont-elles stockées ?',
     answer:
-      'Vos clés privées restent chiffrées localement dans votre navigateur avec une clé dérivée par Argon2id. Elles ne sont jamais envoyées au serveur.',
+      'Vos clés privées restent chiffrées localement dans votre navigateur à partir de votre phrase secrète. Elles ne sont jamais envoyées au serveur.',
     icon: 'shield'
   },
   {
@@ -174,7 +174,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     number: '03',
     question: 'En quoi FASOLOCK garantit-il notre souveraineté numérique ?',
     answer:
-      'Chaque opération de chiffrement, signature Ed25519 et vérification s’exécute sur votre appareil sans dépendre d’un tiers pour conserver vos secrets.',
+      'Chaque opération de chiffrement, de signature numérique et de vérification s’exécute sur votre appareil sans dépendre d’un tiers pour conserver vos secrets.',
     icon: 'file'
   },
   {
@@ -217,6 +217,16 @@ export const CONTACT_CHANNELS: readonly ContactChannel[] = [
     icon: 'linkedin'
   }
 ];
+
+export const CONTACT_INFO = {
+  address: 'Ouagadougou, Burkina Faso',
+  phoneDisplay: '+226 05 81 89 59',
+  phoneHref: 'tel:0022605818959',
+  email: CONTACT_SUPPORT_EMAIL,
+  emailHref: `mailto:${CONTACT_SUPPORT_EMAIL}`,
+  linkedinLabel: 'linkedin.com/in/yameogo-idrissa',
+  linkedinHref: 'https://www.linkedin.com/in/yameogo-idrissa'
+} as const;
 
 export const FOOTER_RESOURCE_LINKS: readonly FooterLink[] = [
   { label: 'Principes de sécurité', href: '#fonctionnalites' },
