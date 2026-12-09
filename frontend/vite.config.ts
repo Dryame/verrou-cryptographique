@@ -7,6 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/verrou-cryptographique/',
     plugins: [
       react(),
       tailwindcss(),
@@ -20,7 +21,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: '/verrou-cryptographique/',
           name: 'FASOLOCK — Souveraineté numérique',
           short_name: 'FASOLOCK',
           description:
@@ -28,8 +29,8 @@ export default defineConfig(() => {
           theme_color: '#064e2b',
           background_color: '#f5f7f6',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/verrou-cryptographique/',
+          scope: '/verrou-cryptographique/',
           orientation: 'any',
           icons: [
             {
@@ -53,7 +54,7 @@ export default defineConfig(() => {
           ],
           file_handlers: [
             {
-              action: '/',
+              action: '/verrou-cryptographique/',
               accept: {
                 'application/vnd.fasolock.vlk': ['.vlk'],
                 'text/plain': ['.vlk'],
