@@ -1,5 +1,0 @@
-# Remplace l'email de Copilot par le vôtre
-Copilot <223556219+Copilot@users.noreply.github.com> Dryame Idrissah <yameogoid.99@gmail.com>
-
-# Remplace l'email de YamIdrissa27 par le vôtre
-YamIdrissa27 <email-de-yamidrissa27@exemple.com> Dryame Idrissah <yameogoid.99@gmail.com>
