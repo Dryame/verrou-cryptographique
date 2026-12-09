@@ -28,6 +28,7 @@ import {
   type PillarIconKey
 } from '../data/landingContent';
 import { AppFooter, FasoLockLogo } from './BrandChrome';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ResilientImage } from './ResilientImage';
 import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
 
@@ -128,6 +129,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </a>
 
           <div className="fl-header-actions">
+            <PWAInstallButton className="fl-btn-ghost" label="Installer" />
             <button type="button" onClick={onOpenRecovery} className="fl-btn-ghost">
               <KeyRound className="w-4 h-4" aria-hidden="true" />
               <span>Révoquer une clé</span>
@@ -319,7 +321,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                 <p className="fl-eyebrow is-dark">Questions fréquentes</p>
                 <h2 id="faso-faq-title">Réponses essentielles sur vos clés et votre souveraineté</h2>
                 <p>
-                  Gestion locale par Argon2id, signature Ed25519 et révocation autonome sans serveur tiers.
+                  Gestion locale des clés, signature numérique authentifiée et révocation autonome sans serveur tiers.
                 </p>
               </header>
 

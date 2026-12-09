@@ -29,6 +29,7 @@ interface AuthSplitScreenProps {
   rememberUser: boolean;
   onRememberUserChange: (value: boolean) => void;
   loginError: string;
+  pendingNotice?: string;
   recoveryNotice: string;
   recoveryCodeInput: string;
   onRecoveryCodeInputChange: (value: string) => void;
@@ -54,6 +55,7 @@ export function AuthSplitScreen({
   rememberUser,
   onRememberUserChange,
   loginError,
+  pendingNotice,
   recoveryNotice,
   recoveryCodeInput,
   onRecoveryCodeInputChange,
@@ -74,6 +76,7 @@ export function AuthSplitScreen({
     <div className="verrou-app login-page">
       <main className="auth-viewport">
         <div className="auth-split-shell">
+          {/* Panneau gauche : univers sombre émeraude & or */}
           <aside className="auth-split-showcase" aria-label="Présentation sécurité FASOLOCK">
             <div className="auth-showcase-dots" aria-hidden="true" />
             <svg
@@ -191,6 +194,7 @@ export function AuthSplitScreen({
             </svg>
           </aside>
 
+          {/* Panneau droit : formulaire blanc épuré */}
           <section
             className="auth-split-form-pane"
             aria-labelledby={showRecovery ? 'recovery-page-title' : 'login-page-title'}
@@ -292,6 +296,11 @@ export function AuthSplitScreen({
                         ? 'Définissez votre identifiant local et votre phrase secrète pour générer vos clés sur cet appareil.'
                         : 'Identifiez-vous ou créez votre compte pour bénéficier de votre coffre cryptographique local.'}
                     </p>
+                    {pendingNotice && (
+                      <p className="recovery-notice" role="status">
+                        {pendingNotice}
+                      </p>
+                    )}
                   </header>
 
                   <form onSubmit={onSubmitLogin} className="auth-form">
@@ -436,7 +445,6 @@ export function AuthSplitScreen({
           </section>
         </div>
       </main>
-    
     </div>
   );
 }

@@ -64,16 +64,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Chiffrement',
     sidebarLabel: 'Chiffrer',
-    sidebarSublabel: 'Messages & fichiers .vlk',
+    sidebarSublabel: 'Messages & fichiers',
     imageCandidates: CHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Chiffrer un échange',
-    cardSubtitle: 'Choisissez un destinataire puis rédigez votre message ou joignez un document.',
+    cardSubtitle: 'Protégez vos messages et fichiers avec une enveloppe souveraine.',
     whyTitle: 'Pourquoi chiffrer ?',
     whyLead: 'Le chiffrement protège vos messages et fichiers contre tout accès non autorisé.',
     whyPoints: [
       'Confidentialité garantie',
-      'Échange sécurisé',
-      'Souveraineté numérique'
+      'Intégrité assurée',
+      'Transmission sécurisée'
     ]
   },
   dechiffrer: {
@@ -84,9 +84,9 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Lecture & visionneuse',
     imageCandidates: DECHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Déchiffrer un échange',
-    cardSubtitle: 'Importez un fichier .vlk ou collez le message chiffré pour le lire et l’apercevoir.',
-    whyTitle: 'Pourquoi vérifier ?',
-    whyLead: 'Chaque contenu est authentifié localement par signature numérique avant toute lecture.',
+    cardSubtitle: 'Accédez au contenu de vos messages chiffrés en toute sécurité.',
+    whyTitle: 'Accès sécurisé',
+    whyLead: 'Vos données restent protégées et vérifiées à chaque étape.',
     whyPoints: [
       'Ouverture instantanée',
       'Authenticité contrôlée',
@@ -101,7 +101,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Annuaire & ajout',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Contacts',
-    cardSubtitle: 'Consultez votre répertoire local et enregistrez de nouveaux correspondants VERROU.',
+    cardSubtitle: 'Retrouvez facilement vos correspondants VERROU.',
     whyTitle: 'Annuaire local',
     whyLead: 'Gérez vos correspondants en un seul endroit.',
     whyPoints: [

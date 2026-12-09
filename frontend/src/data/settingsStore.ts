@@ -1,9 +1,7 @@
 export type SettingsSectionId =
-  | 'general'
   | 'profil'
-  | 'compte'
-  | 'confidentialite'
-  | 'discussions';
+  | 'securite'
+  | 'preferences';
 
 export type ShareChannelPreference = 'whatsapp' | 'gmail' | 'copy';
 

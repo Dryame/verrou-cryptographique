@@ -1,5 +1,5 @@
-import { useId } from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { Check, Copy, Download, Link2, Share2 } from 'lucide-react';
 import { FOOTER_RESOURCE_LINKS } from '../data/landingContent';
 
 export function FasoLockLogo({ inverted = false }: { inverted?: boolean }) {
@@ -236,51 +236,170 @@ function GmailLogo() {
   );
 }
 
-export function ShareOptions({
-  onWhatsApp,
-  onGmail
-}: {
+export interface UnifiedShareBarProps {
+  primaryUrl?: string | null;
+  primaryLabel?: string;
+  secondaryCopyText?: string;
+  secondaryCopyLabel?: string;
+  downloadAttachment?: { url: string; filename: string } | null;
+  canNativeShare?: boolean;
+  onNativeShare?: () => void;
+  helperHint?: string;
+  advancedActions?: React.ReactNode;
+  defaultAdvancedOpen?: boolean;
+  copied?: boolean;
+  onCopy: (text: string) => void;
   onWhatsApp: () => void;
   onGmail: () => void;
-}) {
+}
+
+export function UnifiedShareBar({
+  primaryUrl,
+  primaryLabel = 'Copier le lien sécurisé',
+  secondaryCopyText,
+  secondaryCopyLabel = 'Copier le bloc chiffré',
+  downloadAttachment,
+  canNativeShare = false,
+  onNativeShare,
+  helperHint,
+  advancedActions,
+  defaultAdvancedOpen = false,
+  copied = false,
+  onCopy,
+  onWhatsApp,
+  onGmail
+}: UnifiedShareBarProps) {
+  const [showAdvanced, setShowAdvanced] = useState(defaultAdvancedOpen);
+  const isFilePrimary = !primaryUrl && Boolean(downloadAttachment);
+  const hasAdvanced = Boolean(secondaryCopyText || advancedActions || (primaryUrl && downloadAttachment));
+
   return (
-    <div className="share-panel" aria-label="Canaux de partage">
-      <span className="share-panel-label">Partager via</span>
-      <div className="share-options">
+    <div className="fl-unified-share" role="group" aria-label="Actions de partage">
+      <div className="fl-unified-share-row">
+        {primaryUrl ? (
+          <button
+            type="button"
+            onClick={() => onCopy(primaryUrl)}
+            className="fl-share-chip is-primary"
+          >
+            {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Link2 className="w-3.5 h-3.5" aria-hidden="true" />}
+            <span>{copied ? 'Copié !' : primaryLabel}</span>
+          </button>
+        ) : isFilePrimary && canNativeShare && onNativeShare ? (
+          <button
+            type="button"
+            onClick={onNativeShare}
+            className="fl-share-chip is-primary"
+          >
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Partager le fichier (.vlk)</span>
+          </button>
+        ) : downloadAttachment ? (
+          <a
+            href={downloadAttachment.url}
+            download={downloadAttachment.filename}
+            className="fl-share-chip is-primary"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Télécharger (.vlk)</span>
+          </a>
+        ) : null}
+
+        {isFilePrimary && canNativeShare && downloadAttachment && (
+          <a
+            href={downloadAttachment.url}
+            download={downloadAttachment.filename}
+            className="fl-share-chip"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Enregistrer (.vlk)</span>
+          </a>
+        )}
+
+        {primaryUrl && canNativeShare && onNativeShare && (
+          <button
+            type="button"
+            onClick={onNativeShare}
+            className="fl-share-chip"
+          >
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Partager</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onWhatsApp}
-          className="share-option-button whatsapp-share"
+          className="fl-share-chip is-whatsapp"
           aria-label="Partager sur WhatsApp"
           title="Envoyer via WhatsApp"
         >
-          <span className="share-option-badge" aria-hidden="true">
+          <span className="fl-share-chip-logo" aria-hidden="true">
             <WhatsAppLogo />
           </span>
-          <span className="share-option-text">
-            <strong>WhatsApp</strong>
-            <small>Message instantané</small>
-          </span>
-          <ChevronRight className="w-4 h-4 share-option-arrow" aria-hidden="true" />
+          <span>WhatsApp</span>
         </button>
 
         <button
           type="button"
           onClick={onGmail}
-          className="share-option-button gmail-share"
+          className="fl-share-chip is-gmail"
           aria-label="Envoyer par Gmail"
           title="Envoyer via Gmail"
         >
-          <span className="share-option-badge" aria-hidden="true">
+          <span className="fl-share-chip-logo" aria-hidden="true">
             <GmailLogo />
           </span>
-          <span className="share-option-text">
-            <strong>Gmail</strong>
-            <small>Courrier électronique</small>
-          </span>
-          <ChevronRight className="w-4 h-4 share-option-arrow" aria-hidden="true" />
+          <span>Gmail</span>
         </button>
       </div>
+
+      {helperHint && <p className="fl-share-helper-note">{helperHint}</p>}
+
+      {hasAdvanced && (
+        <div className="fl-share-advanced-wrap">
+          <button
+            type="button"
+            className="fl-share-advanced-toggle"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced(prev => !prev)}
+          >
+            <span>{showAdvanced ? 'Masquer les options avancées' : 'Options avancées'}</span>
+          </button>
+
+          {showAdvanced && (
+            <div className="fl-share-advanced-row">
+              {secondaryCopyText && (
+                <button
+                  type="button"
+                  onClick={() => onCopy(secondaryCopyText)}
+                  className="fl-share-chip"
+                >
+                  {copied && !primaryUrl ? (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copied && !primaryUrl ? 'Copié !' : secondaryCopyLabel}</span>
+                </button>
+              )}
+
+              {primaryUrl && downloadAttachment && (
+                <a
+                  href={downloadAttachment.url}
+                  download={downloadAttachment.filename}
+                  className="fl-share-chip"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Télécharger (.vlk)</span>
+                </a>
+              )}
+
+              {advancedActions}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,80 +1,136 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Camera,
   ChevronRight,
+  Copy,
   CreditCard,
+  Eye,
   FileText,
+  Lock,
+  MessageSquare,
   Plus,
+  QrCode,
   Save,
   Search,
+  ShieldCheck,
   Trash2,
   User,
+  UserPlus,
   Users
 } from 'lucide-react';
+import type { VaultEntry } from '../crypto/vaultStore';
 import type { Contact } from '../types/workspace';
+import { formatFileSize } from '../utils/filePreview';
+import { extractCardFromScannedPayload } from '../utils/magicLinks';
+
+type ContactDetailTab = 'profil' | 'fichiers' | 'activite';
 
 interface ContactsPanelProps {
   contacts: Contact[];
+  vaultEntries: VaultEntry[];
   blockedFingerprints: string[];
   compactLists: boolean;
   onDeleteContact: (contactId: string) => void;
   onAddContact: (name: string, cardText: string) => Promise<void>;
+  onOpenMyQr: () => void;
+  onOpenScanQr: () => void;
+  onOpenVaultEntry: (entry: VaultEntry) => void;
+  onQuickCompose: (contactId: string, mode: 'message' | 'file') => void;
 }
 
-function ContactsEmptyIllustration() {
-  return (
-    <svg className="ws-model2-illustration" viewBox="0 0 180 150" fill="none" aria-hidden="true">
-      <ellipse cx="86" cy="134" rx="54" ry="8" fill="#e5f2ea" />
-      <path d="M36 96C26 84 22 68 32 54C42 66 44 82 36 96Z" fill="#d9efe2" />
-      <path d="M138 98C150 86 156 70 144 56C134 68 132 84 138 98Z" fill="#e6f5ec" />
-      <rect x="44" y="28" width="14" height="90" rx="5" fill="#064724" />
-      <rect x="52" y="26" width="68" height="94" rx="12" fill="#23b361" />
-      <rect x="58" y="32" width="58" height="82" rx="9" fill="#ffffff" />
-      <rect x="38" y="42" width="14" height="8" rx="4" fill="#18954e" />
-      <rect x="38" y="66" width="14" height="8" rx="4" fill="#18954e" />
-      <rect x="38" y="90" width="14" height="8" rx="4" fill="#18954e" />
-      <circle cx="87" cy="60" r="11" fill="#0f7c40" />
-      <path d="M69 91C69 80 77 74 87 74C97 74 105 80 105 91" fill="#0f7c40" />
-      <circle cx="118" cy="106" r="20" fill="#0a6a35" stroke="#ffffff" strokeWidth="3.5" />
-      <path d="M118 98V114M110 106H126" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M126 36L134 26M134 45L145 38M136 56L146 54" stroke="#f2b705" strokeWidth="3.2" strokeLinecap="round" />
-    </svg>
-  );
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'CO').toUpperCase();
+}
+
+function formatArchiveDate(iso?: string): string {
+  if (!iso) return 'Archive locale';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Archive locale';
+  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function ContactsPanel({
   contacts,
+  vaultEntries,
   blockedFingerprints,
   compactLists,
   onDeleteContact,
-  onAddContact
+  onAddContact,
+  onOpenMyQr,
+  onOpenScanQr,
+  onOpenVaultEntry,
+  onQuickCompose
 }: ContactsPanelProps) {
   const [contactSearch, setContactSearch] = useState('');
+  const [selectedContactId, setSelectedContactId] = useState<string>('');
+  const [detailTab, setDetailTab] = useState<ContactDetailTab>('profil');
+  const [isAddingContact, setIsAddingContact] = useState(false);
+
   const [contactName, setContactName] = useState('');
   const [contactKey, setContactKey] = useState('');
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState('');
+  const [copiedFp, setCopiedFp] = useState(false);
 
-  const blockedSet = new Set(blockedFingerprints);
-  const activeContacts = contacts.filter(contact => !blockedSet.has(contact.empreinte));
+  const blockedSet = useMemo(() => new Set(blockedFingerprints), [blockedFingerprints]);
+  const activeContacts = useMemo(
+    () => contacts.filter(contact => !blockedSet.has(contact.empreinte)),
+    [contacts, blockedSet]
+  );
 
-  const filteredContacts = activeContacts.filter(contact => {
+  const filteredContacts = useMemo(() => {
     const query = contactSearch.trim().toLowerCase();
-    if (!query) return true;
-    return contact.name.toLowerCase().includes(query);
-  });
+    if (!query) return activeContacts;
+    return activeContacts.filter(contact =>
+      contact.name.toLowerCase().includes(query) ||
+      contact.sasCode.toLowerCase().includes(query)
+    );
+  }, [activeContacts, contactSearch]);
+
+  const selectedContact = useMemo(() => {
+    if (activeContacts.length === 0) return null;
+    return (
+      activeContacts.find(c => c.id === selectedContactId) ??
+      filteredContacts[0] ??
+      activeContacts[0]
+    );
+  }, [activeContacts, filteredContacts, selectedContactId]);
+
+  const contactArchives = useMemo(() => {
+    if (!selectedContact) return [];
+    return vaultEntries.filter(
+      entry =>
+        entry.contactFingerprint === selectedContact.empreinte ||
+        (entry.contactName && entry.contactName.toLowerCase() === selectedContact.name.toLowerCase())
+    );
+  }, [selectedContact, vaultEntries]);
+
+  const contactFiles = useMemo(
+    () => contactArchives.filter(entry => Boolean(entry.fileName)),
+    [contactArchives]
+  );
 
   const handleSubmitAdd = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!contactKey.trim()) {
-      setContactError('Veuillez coller une carte VERROU-CARTE valide.');
+    const rawInput = contactKey.trim();
+    if (!rawInput) {
+      setContactError('Collez une carte VERROU-CARTE ou un lien d’invitation.');
       return;
     }
     try {
-      await onAddContact(contactName, contactKey);
+      const normalizedCard = rawInput.startsWith('http://') || rawInput.startsWith('https://')
+        ? extractCardFromScannedPayload(rawInput)
+        : rawInput;
+      await onAddContact(contactName, normalizedCard);
       setContactName('');
       setContactKey('');
       setContactError('');
-      setContactSuccess('Contact ajouté à votre répertoire.');
+      setContactSuccess('Contact vérifié et ajouté à votre répertoire.');
+      setIsAddingContact(false);
       window.setTimeout(() => setContactSuccess(''), 3000);
     } catch (error) {
       setContactSuccess('');
@@ -82,152 +138,399 @@ export function ContactsPanel({
     }
   };
 
-  return (
-    <div className="ws-model2-grid">
-      <section className="ws-model2-card has-bottom-wave" aria-label="Répertoire des contacts">
-        <div className="ws-model2-toolbar">
-          <span className="ws-model2-count-pill">
-            <Users className="w-4 h-4" aria-hidden="true" />
-            <span>Mes contacts ({activeContacts.length})</span>
-          </span>
+  const handleCopyFingerprint = async (empreinte: string) => {
+    try {
+      await navigator.clipboard.writeText(empreinte);
+      setCopiedFp(true);
+      window.setTimeout(() => setCopiedFp(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
 
-          <div className="ws-model2-search">
-            <Search className="w-4 h-4" aria-hidden="true" />
-            <input
-              type="search"
-              value={contactSearch}
-              onChange={event => setContactSearch(event.target.value)}
-              placeholder="Rechercher"
-              aria-label="Rechercher un contact"
-            />
-          </div>
+  const showAddForm = isAddingContact || activeContacts.length === 0;
+
+  return (
+    <div className="fl-contacts-layout">
+      {/* Top Search & Action Bar matching the reference */}
+      <div className="fl-contacts-toolbar">
+        <div className="fl-contacts-search">
+          <Search className="w-4 h-4" aria-hidden="true" />
+          <input
+            type="search"
+            value={contactSearch}
+            onChange={event => setContactSearch(event.target.value)}
+            placeholder="Rechercher un contact…"
+            aria-label="Rechercher un contact"
+          />
         </div>
 
-        {activeContacts.length === 0 ? (
-          <div className="ws-model2-empty">
-            <ContactsEmptyIllustration />
-            <h3>Aucun contact enregistré</h3>
-            <p>
-              Ajoutez votre premier contact à l’aide du formulaire ci-contre pour commencer à échanger en toute sécurité.
-            </p>
-          </div>
-        ) : filteredContacts.length === 0 ? (
-          <div className="ws-empty-inline">
-            <Search className="w-5 h-5" aria-hidden="true" />
-            <p>Aucun contact ne correspond à « {contactSearch} ».</p>
-          </div>
-        ) : (
-          <div className={`ws-wa-directory${compactLists ? ' is-compact' : ''}`}>
-            <ul className="ws-wa-list" aria-label="Liste des contacts enregistrés">
-              {filteredContacts.map(contact => (
-                <li key={contact.id} className="ws-wa-row">
-                  <div className="ws-wa-avatar-wrap" aria-hidden="true">
-                    <span className="ws-wa-avatar">
-                      {contact.name.trim().charAt(0).toUpperCase() || 'C'}
+        <div className="fl-contacts-toolbar-actions">
+          <button type="button" className="ws-inline-btn is-tall" onClick={onOpenMyQr}>
+            <QrCode className="w-4 h-4" aria-hidden="true" />
+            <span>Mon QR &amp; lien</span>
+          </button>
+          <button type="button" className="ws-inline-btn is-tall" onClick={onOpenScanQr}>
+            <Camera className="w-4 h-4" aria-hidden="true" />
+            <span>Scanner QR</span>
+          </button>
+          <button
+            type="button"
+            className="ws-action-dark-btn"
+            onClick={() => {
+              setContactError('');
+              setIsAddingContact(prev => (activeContacts.length > 0 ? !prev : true));
+            }}
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>{showAddForm && activeContacts.length > 0 ? 'Voir le profil' : 'Nouveau contact'}</span>
+          </button>
+        </div>
+      </div>
+
+      {contactSuccess && <p role="status" className="vault-notice">{contactSuccess}</p>}
+
+      <div className="ws-tab-grid ws-tab-grid--contacts">
+        {/* Left Card: Mes contacts (N) */}
+        <section className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
+          <header className="fl-contacts-subhead">
+            <Users className="w-4 h-4" aria-hidden="true" />
+            <h3>Mes contacts ({activeContacts.length})</h3>
+          </header>
+
+          {activeContacts.length === 0 ? (
+            <div className="ws-tab-empty">
+              <Users className="w-8 h-8" aria-hidden="true" />
+              <strong>Aucun contact enregistré</strong>
+              <p>
+                Partagez votre lien d’invitation, scannez un QR Code ou collez une carte VERROU ci-contre.
+              </p>
+            </div>
+          ) : filteredContacts.length === 0 ? (
+            <div className="ws-empty-inline">
+              <Search className="w-5 h-5" aria-hidden="true" />
+              <p>Aucun contact ne correspond à « {contactSearch} ».</p>
+            </div>
+          ) : (
+            <ul className={`fl-contact-rows${compactLists ? ' is-compact' : ''}`} aria-label="Correspondants">
+              {filteredContacts.map(contact => {
+                const isSelected = !showAddForm && selectedContact?.id === contact.id;
+                return (
+                  <li key={contact.id}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setSelectedContactId(contact.id);
+                        setIsAddingContact(false);
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedContactId(contact.id);
+                          setIsAddingContact(false);
+                        }
+                      }}
+                      className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
+                    >
+                      <span className="fl-contact-avatar" aria-hidden="true">
+                        {getInitials(contact.name)}
+                      </span>
+                      <div className="fl-contact-row-copy">
+                        <strong>{contact.name}</strong>
+                        <small>SAS {contact.sasCode} · {contact.empreinte.slice(0, 8)}…{contact.empreinte.slice(-4)}</small>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={event => {
+                          event.stopPropagation();
+                          onDeleteContact(contact.id);
+                        }}
+                        className="ws-icon-danger-btn"
+                        aria-label={`Supprimer ${contact.name}`}
+                        title={`Supprimer ${contact.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Right Card: Contact Profile Detail OR Add Contact Form */}
+        <aside className="ws-tab-card fl-contact-detail-card" aria-label={showAddForm ? 'Ajouter un contact' : 'Détails du contact'}>
+          {showAddForm ? (
+            <>
+              <header className="ws-tab-card-head">
+                <span className="ws-tab-card-icon" aria-hidden="true">
+                  <UserPlus className="w-4 h-4" />
+                </span>
+                <div className="ws-tab-card-title">
+                  <h3>Nouveau contact</h3>
+                  <p>QR Code, lien d’invitation ou carte VERROU</p>
+                </div>
+              </header>
+
+              <div className="ws-tab-card-body">
+                <div className="fl-contact-quickbar" role="group" aria-label="Échange rapide de contact">
+                  <button type="button" className="ws-inline-btn is-tall" onClick={onOpenMyQr}>
+                    <QrCode className="w-4 h-4" aria-hidden="true" />
+                    <span>Mon QR &amp; lien</span>
+                  </button>
+                  <button type="button" className="ws-inline-btn is-tall" onClick={onOpenScanQr}>
+                    <Camera className="w-4 h-4" aria-hidden="true" />
+                    <span>Scanner un QR</span>
+                  </button>
+                </div>
+
+                <form onSubmit={handleSubmitAdd} className="ws-contact-form is-clean">
+                  <div className="ws-field-panel">
+                    <label htmlFor="new-contact-name" className="ws-model2-field-label">
+                      <User className="w-4 h-4" aria-hidden="true" />
+                      <span>Nom affiché (facultatif)</span>
+                    </label>
+                    <div className="ws-model2-input-shell">
+                      <span className="ws-model2-input-icon" aria-hidden="true">
+                        <User className="w-4 h-4" />
+                      </span>
+                      <input
+                        id="new-contact-name"
+                        type="text"
+                        placeholder="Ex : Aminata Ouédraogo"
+                        value={contactName}
+                        onChange={event => setContactName(event.target.value)}
+                        className="ws-model2-input"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="ws-field-panel">
+                    <label htmlFor="new-contact-card" className="ws-model2-field-label">
+                      <CreditCard className="w-4 h-4" aria-hidden="true" />
+                      <span>Carte VERROU ou lien d’invitation</span>
+                    </label>
+                    <div className="ws-model2-textarea-shell">
+                      <span className="ws-model2-textarea-icon" aria-hidden="true">
+                        <FileText className="w-4 h-4" />
+                      </span>
+                      <textarea
+                        id="new-contact-card"
+                        rows={4}
+                        placeholder="Collez la carte VERROU-CARTE ou un lien #invite=…"
+                        value={contactKey}
+                        onChange={event => setContactKey(event.target.value)}
+                        className="ws-model2-textarea mono"
+                      />
+                    </div>
+                  </div>
+
+                  {contactError && <p role="alert" className="auth-error">{contactError}</p>}
+
+                  <button type="submit" className="ws-model2-submit-btn">
+                    <Save className="w-4 h-4" aria-hidden="true" />
+                    <span>Ajouter le contact</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </form>
+              </div>
+            </>
+          ) : selectedContact ? (
+            <>
+              <div className="fl-detail-head">
+                <div className="fl-detail-identity">
+                  <span className="fl-detail-avatar" aria-hidden="true">
+                    {getInitials(selectedContact.name)}
+                  </span>
+                  <div className="fl-detail-name-col">
+                    <h3>{selectedContact.name}</h3>
+                    <span className="fl-detail-verified">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Identité vérifiée</span>
                     </span>
                   </div>
+                </div>
 
-                  <div className="ws-wa-body">
-                    <div className="ws-wa-top-line">
-                      <strong>{contact.name}</strong>
+                <div className="fl-detail-icon-actions">
+                  <button
+                    type="button"
+                    className="fl-circle-icon-btn"
+                    onClick={() => onQuickCompose(selectedContact.id, 'message')}
+                    title="Chiffrer un message"
+                    aria-label="Chiffrer un message pour ce contact"
+                  >
+                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="fl-circle-icon-btn"
+                    onClick={() => void handleCopyFingerprint(selectedContact.empreinte)}
+                    title="Copier l’empreinte"
+                    aria-label="Copier l’empreinte du contact"
+                  >
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="fl-circle-icon-btn is-danger"
+                    onClick={() => onDeleteContact(selectedContact.id)}
+                    title="Supprimer le contact"
+                    aria-label={`Supprimer ${selectedContact.name}`}
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="fl-detail-tabs" role="tablist" aria-label="Détails du correspondant">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={detailTab === 'profil'}
+                  className={`fl-detail-tab${detailTab === 'profil' ? ' is-active' : ''}`}
+                  onClick={() => setDetailTab('profil')}
+                >
+                  Profil
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={detailTab === 'fichiers'}
+                  className={`fl-detail-tab${detailTab === 'fichiers' ? ' is-active' : ''}`}
+                  onClick={() => setDetailTab('fichiers')}
+                >
+                  Fichiers ({contactFiles.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={detailTab === 'activite'}
+                  className={`fl-detail-tab${detailTab === 'activite' ? ' is-active' : ''}`}
+                  onClick={() => setDetailTab('activite')}
+                >
+                  Activité ({contactArchives.length})
+                </button>
+              </div>
+
+              <div className="fl-detail-panel">
+                {detailTab === 'profil' && (
+                  <dl className="fl-detail-kv-list">
+                    <div className="fl-detail-kv-row">
+                      <dt>Code SAS</dt>
+                      <dd>
+                        <span className="fl-sas-inline-chip">{selectedContact.sasCode}</span>
+                      </dd>
                     </div>
-                    <div className="ws-wa-bottom-line">
-                      <span className="ws-wa-meta-text">Correspondant prêt pour l’échange chiffré</span>
+                    <div className="fl-detail-kv-row">
+                      <dt>Empreinte</dt>
+                      <dd className="ws-mono-inline">
+                        {selectedContact.empreinte.slice(0, 14)}…{selectedContact.empreinte.slice(-10)}
+                        {copiedFp && <span className="fl-copied-tag"> Copié</span>}
+                      </dd>
                     </div>
-                  </div>
+                    <div className="fl-detail-kv-row">
+                      <dt>Statut</dt>
+                      <dd>
+                        <span className="fl-status-inline">Correspondant actif</span>
+                      </dd>
+                    </div>
+                    <div className="fl-detail-kv-row">
+                      <dt>Échanges archivés</dt>
+                      <dd>{contactArchives.length} archive(s)</dd>
+                    </div>
+                  </dl>
+                )}
 
-                  <div className="ws-wa-actions">
-                    <button
-                      type="button"
-                      onClick={() => onDeleteContact(contact.id)}
-                      className="ws-icon-danger-btn"
-                      aria-label={`Supprimer ${contact.name}`}
-                      title={`Supprimer ${contact.name}`}
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+                {detailTab === 'fichiers' && (
+                  contactFiles.length === 0 ? (
+                    <div className="ws-empty-inline">
+                      <FileText className="w-4 h-4" aria-hidden="true" />
+                      <p>Aucun fichier archivé avec {selectedContact.name}.</p>
+                    </div>
+                  ) : (
+                    <ul className="fl-detail-archive-list">
+                      {contactFiles.map(entry => (
+                        <li key={entry.id} className="fl-detail-archive-item">
+                          <div className="fl-detail-archive-meta">
+                            <strong>{entry.fileName}</strong>
+                            <small>
+                              {entry.direction === 'sent' ? 'Envoyé' : 'Reçu'}
+                              {entry.sizeBytes ? ` · ${formatFileSize(entry.sizeBytes)}` : ''}
+                              {` · ${formatArchiveDate(entry.createdAt)}`}
+                            </small>
+                          </div>
+                          <button
+                            type="button"
+                            className="ws-inline-btn"
+                            onClick={() => onOpenVaultEntry(entry)}
+                          >
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Ouvrir</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                )}
 
-        <svg className="ws-model2-card-wave" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 56V26C98 14 218 44 332 22C368 15 398 12 420 16V56H0Z" fill="#edf7f1" />
-          <path d="M0 56V36C116 24 234 52 420 28V56H0Z" fill="#dff1e7" />
-        </svg>
-      </section>
+                {detailTab === 'activite' && (
+                  contactArchives.length === 0 ? (
+                    <div className="ws-empty-inline">
+                      <Lock className="w-4 h-4" aria-hidden="true" />
+                      <p>Aucun échange archivé avec {selectedContact.name}.</p>
+                    </div>
+                  ) : (
+                    <ul className="fl-detail-archive-list">
+                      {contactArchives.map(entry => (
+                        <li key={entry.id} className="fl-detail-archive-item">
+                          <div className="fl-detail-archive-meta">
+                            <strong>{entry.fileName || 'Message chiffré'}</strong>
+                            <small>
+                              {entry.direction === 'sent' ? 'Envoyé' : 'Reçu'} · {formatArchiveDate(entry.createdAt)}
+                            </small>
+                          </div>
+                          <button
+                            type="button"
+                            className="ws-inline-btn"
+                            onClick={() => onOpenVaultEntry(entry)}
+                          >
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Ouvrir</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                )}
+              </div>
 
-      <aside className="ws-model2-card is-form-card" aria-label="Ajouter un contact">
-        <div className="ws-model2-dots" aria-hidden="true" />
-
-        <header className="ws-model2-form-head">
-          <span className="ws-model2-form-badge" aria-hidden="true">
-            <Plus className="w-5 h-5" />
-          </span>
-          <div>
-            <h3>Ajouter un contact</h3>
-            <p>Créez un nouveau contact dans votre répertoire.</p>
-          </div>
-        </header>
-
-        <div className="ws-model2-accent-rule" aria-hidden="true">
-          <span className="is-green" />
-          <span className="is-gold" />
-        </div>
-
-        <form onSubmit={handleSubmitAdd} className="ws-contact-form is-clean">
-          <div className="ws-field-panel">
-            <label htmlFor="new-contact-name" className="ws-model2-field-label">
-              <User className="w-4 h-4" aria-hidden="true" />
-              <span>Nom du contact (facultatif)</span>
-            </label>
-            <div className="ws-model2-input-shell">
-              <span className="ws-model2-input-icon" aria-hidden="true">
-                <User className="w-4 h-4" />
-              </span>
-              <input
-                id="new-contact-name"
-                type="text"
-                placeholder="Ex : Aminata Ouédraogo"
-                value={contactName}
-                onChange={event => setContactName(event.target.value)}
-                className="ws-model2-input"
-              />
-            </div>
-          </div>
-
-          <div className="ws-field-panel">
-            <label htmlFor="new-contact-card" className="ws-model2-field-label">
-              <CreditCard className="w-4 h-4" aria-hidden="true" />
-              <span>Carte publique VERROU-CARTE</span>
-            </label>
-            <div className="ws-model2-textarea-shell">
-              <span className="ws-model2-textarea-icon" aria-hidden="true">
-                <FileText className="w-4 h-4" />
-              </span>
-              <textarea
-                id="new-contact-card"
-                rows={5}
-                placeholder="Collez ici la carte VERROU-CARTE complète…"
-                value={contactKey}
-                onChange={event => setContactKey(event.target.value)}
-                className="ws-model2-textarea mono"
-              />
-            </div>
-          </div>
-
-          {contactError && <p role="alert" className="auth-error">{contactError}</p>}
-          {contactSuccess && <p role="status" className="ws-profile-photo-note">{contactSuccess}</p>}
-
-          <button type="submit" className="ws-model2-submit-btn">
-            <Save className="w-4 h-4" aria-hidden="true" />
-            <span>Ajouter le contact</span>
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </form>
-      </aside>
+              <div className="fl-detail-quick-actions">
+                <span className="fl-detail-actions-label">Actions rapides</span>
+                <div className="fl-detail-actions-row">
+                  <button
+                    type="button"
+                    className="fl-quick-primary-btn"
+                    onClick={() => onQuickCompose(selectedContact.id, 'message')}
+                  >
+                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                    <span>Envoyer un message</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="fl-quick-outline-btn"
+                    onClick={() => onQuickCompose(selectedContact.id, 'file')}
+                  >
+                    <FileText className="w-4 h-4" aria-hidden="true" />
+                    <span>Partager un fichier</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </aside>
+      </div>
     </div>
   );
 }

@@ -117,10 +117,18 @@ function copierEnArrayBuffer(donnees: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
+export interface RouteIdentitesVlk2 {
+  emetteurEmpreinte: string;
+  recepteurEmpreinte: string;
+  emetteurNom?: string;
+  recepteurNom?: string;
+}
+
 export async function chiffrerDonnees(
   donneesClaires: Uint8Array,
   clePubDestinataire: Uint8Array,
-  clePriveeExpediteur: Uint8Array
+  clePriveeExpediteur: Uint8Array,
+  routeIdentites?: RouteIdentitesVlk2
 ): Promise<string> {
   const sodium = await getSodium();
   const cleContenu = sodium.randombytes_buf(AES_GCM_KEY_BYTES);
@@ -138,13 +146,23 @@ export async function chiffrerDonnees(
     cleAes,
     copierEnArrayBuffer(donneesClaires)
   ));
-  const paquet = {
+  const paquet: Record<string, unknown> = {
     version: 2,
     algorithme: 'AES-256-GCM',
     iv: sodium.to_base64(iv),
     cleScellee: sodium.to_base64(cleContenuScellee),
     donnees: sodium.to_base64(donneesChiffrees)
   };
+  if (routeIdentites) {
+    paquet.emetteurEmpreinte = routeIdentites.emetteurEmpreinte;
+    paquet.recepteurEmpreinte = routeIdentites.recepteurEmpreinte;
+    if (routeIdentites.emetteurNom?.trim()) {
+      paquet.emetteurNom = routeIdentites.emetteurNom.trim().slice(0, 60);
+    }
+    if (routeIdentites.recepteurNom?.trim()) {
+      paquet.recepteurNom = routeIdentites.recepteurNom.trim().slice(0, 60);
+    }
+  }
   const octetsPaquet = sodium.from_string(JSON.stringify(paquet));
   const signature = sodium.crypto_sign_detached(octetsPaquet, clePriveeExpediteur);
   const enveloppe = JSON.stringify({
@@ -158,23 +176,40 @@ export async function chiffrerDonnees(
 export async function chiffrerMessage(
   texteClair: string,
   clePubDestinataire: Uint8Array,
-  clePriveeExpediteur: Uint8Array
+  clePriveeExpediteur: Uint8Array,
+  routeIdentites?: RouteIdentitesVlk2
 ): Promise<string> {
   const sodium = await getSodium();
   return chiffrerDonnees(
     sodium.from_string(texteClair),
     clePubDestinataire,
-    clePriveeExpediteur
+    clePriveeExpediteur,
+    routeIdentites
   );
 }
 
-export async function dechiffrerDonnees(
+interface ParsedVlk2Envelope {
+  octetsPaquet: Uint8Array;
+  signature: Uint8Array;
+  paquet: {
+    version: 2;
+    algorithme: 'AES-256-GCM';
+    iv: string;
+    cleScellee: string;
+    donnees: string;
+    emetteurEmpreinte?: string;
+    recepteurEmpreinte?: string;
+    emetteurNom?: string;
+    recepteurNom?: string;
+  };
+}
+
+const HEX_FINGERPRINT_REGEX = /^[0-9a-f]{64}$/i;
+
+function parseVlk2Envelope(
   messageVLK2: string,
-  clePubDestinataire: Uint8Array,
-  clePriveeDestinataire: Uint8Array,
-  clePubExpediteur: Uint8Array
-): Promise<Uint8Array> {
-  const sodium = await getSodium();
+  sodium: Awaited<ReturnType<typeof getSodium>>
+): ParsedVlk2Envelope {
   if (!messageVLK2.startsWith('VLK2:')) {
     throw new Error('Format de message Verrou invalide.');
   }
@@ -207,17 +242,59 @@ export async function dechiffrerDonnees(
     throw new Error('Les données du message chiffré sont invalides.');
   }
 
-  if (!sodium.crypto_sign_verify_detached(signature, octetsPaquet, clePubExpediteur)) {
-    throw new Error("ALERTE : la signature de l'expéditeur est fausse ou le message a été modifié.");
-  }
-  if (!paquet || typeof paquet !== 'object' || !('iv' in paquet) || !('cleScellee' in paquet) ||
-      !('donnees' in paquet) || !('version' in paquet) || !('algorithme' in paquet) ||
-      typeof paquet.iv !== 'string' || typeof paquet.cleScellee !== 'string' ||
-      typeof paquet.donnees !== 'string' || paquet.version !== 2 ||
-      paquet.algorithme !== 'AES-256-GCM') {
+  if (
+    !paquet ||
+    typeof paquet !== 'object' ||
+    !('iv' in paquet) ||
+    !('cleScellee' in paquet) ||
+    !('donnees' in paquet) ||
+    !('version' in paquet) ||
+    !('algorithme' in paquet) ||
+    typeof paquet.iv !== 'string' ||
+    typeof paquet.cleScellee !== 'string' ||
+    typeof paquet.donnees !== 'string' ||
+    paquet.version !== 2 ||
+    paquet.algorithme !== 'AES-256-GCM'
+  ) {
     throw new Error('Le paquet chiffré ne contient pas les données attendues.');
   }
 
+  const record = paquet as Record<string, unknown>;
+  const emetteurEmpreinte =
+    typeof record.emetteurEmpreinte === 'string' ? record.emetteurEmpreinte.trim() : undefined;
+  const recepteurEmpreinte =
+    typeof record.recepteurEmpreinte === 'string' ? record.recepteurEmpreinte.trim() : undefined;
+
+  if (emetteurEmpreinte !== undefined && !HEX_FINGERPRINT_REGEX.test(emetteurEmpreinte)) {
+    throw new Error("L'identifiant d'émetteur dans l'enveloppe est invalide.");
+  }
+  if (recepteurEmpreinte !== undefined && !HEX_FINGERPRINT_REGEX.test(recepteurEmpreinte)) {
+    throw new Error("L'identifiant de récepteur dans l'enveloppe est invalide.");
+  }
+
+  return {
+    octetsPaquet,
+    signature,
+    paquet: {
+      version: 2,
+      algorithme: 'AES-256-GCM',
+      iv: paquet.iv,
+      cleScellee: paquet.cleScellee,
+      donnees: paquet.donnees,
+      emetteurEmpreinte,
+      recepteurEmpreinte,
+      emetteurNom: typeof record.emetteurNom === 'string' ? record.emetteurNom : undefined,
+      recepteurNom: typeof record.recepteurNom === 'string' ? record.recepteurNom : undefined
+    }
+  };
+}
+
+async function unsealAndDecryptVlk2Packet(
+  paquet: ParsedVlk2Envelope['paquet'],
+  clePubDestinataire: Uint8Array,
+  clePriveeDestinataire: Uint8Array,
+  sodium: Awaited<ReturnType<typeof getSodium>>
+): Promise<Uint8Array> {
   let cleContenu: Uint8Array;
   try {
     cleContenu = sodium.crypto_box_seal_open(
@@ -246,8 +323,128 @@ export async function dechiffrerDonnees(
       copierEnArrayBuffer(sodium.from_base64(paquet.donnees))
     ));
   } catch {
-    throw new Error('Échec du déchiffrement AES-GCM : données altérées ou message incomplet.');
+    throw new Error('Échec du déchiffrement : données altérées ou message incomplet.');
   }
+}
+
+export async function dechiffrerDonnees(
+  messageVLK2: string,
+  clePubDestinataire: Uint8Array,
+  clePriveeDestinataire: Uint8Array,
+  clePubExpediteur: Uint8Array
+): Promise<Uint8Array> {
+  const sodium = await getSodium();
+  const parsed = parseVlk2Envelope(messageVLK2, sodium);
+
+  if (!sodium.crypto_sign_verify_detached(parsed.signature, parsed.octetsPaquet, clePubExpediteur)) {
+    throw new Error("ALERTE : la signature de l'expéditeur est fausse ou le message a été modifié.");
+  }
+
+  return unsealAndDecryptVlk2Packet(
+    parsed.paquet,
+    clePubDestinataire,
+    clePriveeDestinataire,
+    sodium
+  );
+}
+
+export interface IdentiteVerifiable {
+  id: string;
+  name: string;
+  empreinte: string;
+  sasCode: string;
+  clePubChiffrement: Uint8Array;
+  clePubSignature: Uint8Array;
+}
+
+export interface IdentitesAuthentifiees {
+  emetteurNom: string;
+  emetteurEmpreinte: string;
+  emetteurSas: string;
+  recepteurEmpreinte: string;
+  lieeDansSignature: boolean;
+}
+
+export async function identifierEtDechiffrerDonnees<T extends IdentiteVerifiable>(
+  messageVLK2: string,
+  clePubDestinataire: Uint8Array,
+  clePriveeDestinataire: Uint8Array,
+  contacts: readonly T[],
+  blockedFingerprints: ReadonlySet<string>,
+  verifierContactActif: (contact: T) => Promise<void>,
+  recepteurEmpreinteAttendue?: string
+): Promise<{ contact: T; donnees: Uint8Array; identitesAuthentifiees: IdentitesAuthentifiees }> {
+  const sodium = await getSodium();
+  const parsed = parseVlk2Envelope(messageVLK2, sodium);
+
+  const matchedContact = contacts.find(contact => {
+    try {
+      return sodium.crypto_sign_verify_detached(
+        parsed.signature,
+        parsed.octetsPaquet,
+        contact.clePubSignature
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  if (!matchedContact) {
+    if (contacts.length === 0) {
+      throw new Error(
+        'Aucun contact enregistré dans votre répertoire. Ajoutez d’abord l’expéditeur pour vérifier sa signature et déchiffrer ce message.'
+      );
+    }
+    throw new Error(
+      "Expéditeur non reconnu ou signature altérée : ajoutez la carte de cet expéditeur à vos contacts avant de déchiffrer."
+    );
+  }
+
+  if (
+    parsed.paquet.emetteurEmpreinte &&
+    parsed.paquet.emetteurEmpreinte.toLowerCase() !== matchedContact.empreinte.toLowerCase()
+  ) {
+    throw new Error(
+      "ALERTE : l'identifiant d'émetteur signé ne correspond pas à la clé vérifiée de ce contact."
+    );
+  }
+
+  if (
+    parsed.paquet.recepteurEmpreinte &&
+    recepteurEmpreinteAttendue &&
+    parsed.paquet.recepteurEmpreinte.toLowerCase() !== recepteurEmpreinteAttendue.toLowerCase()
+  ) {
+    throw new Error(
+      "Identité du récepteur non conforme : cette enveloppe est authentifiée pour un autre destinataire."
+    );
+  }
+
+  if (blockedFingerprints.has(matchedContact.empreinte)) {
+    throw new Error(
+      `Le contact « ${matchedContact.name} » est bloqué dans Paramètres > Clés & Confidentialité.`
+    );
+  }
+
+  await verifierContactActif(matchedContact);
+
+  const donnees = await unsealAndDecryptVlk2Packet(
+    parsed.paquet,
+    clePubDestinataire,
+    clePriveeDestinataire,
+    sodium
+  );
+
+  return {
+    contact: matchedContact,
+    donnees,
+    identitesAuthentifiees: {
+      emetteurNom: matchedContact.name,
+      emetteurEmpreinte: matchedContact.empreinte,
+      emetteurSas: matchedContact.sasCode,
+      recepteurEmpreinte: parsed.paquet.recepteurEmpreinte ?? recepteurEmpreinteAttendue ?? '',
+      lieeDansSignature: Boolean(parsed.paquet.emetteurEmpreinte && parsed.paquet.recepteurEmpreinte)
+    }
+  };
 }
 
 export async function dechiffrerMessage(

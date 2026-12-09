@@ -14,10 +14,10 @@ export function ResilientImage({
   fallback = null
 }: ResilientImageProps) {
   const sourceKey = sources.join('|');
-  const [srcIndex, setSrcIndex] = useState(0);
   const [prevSourceKey, setPrevSourceKey] = useState(sourceKey);
+  const [srcIndex, setSrcIndex] = useState(0);
 
-  if (sourceKey !== prevSourceKey) {
+  if (prevSourceKey !== sourceKey) {
     setPrevSourceKey(sourceKey);
     setSrcIndex(0);
   }

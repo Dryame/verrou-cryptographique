@@ -22,8 +22,9 @@ export function inferMimeType(fileName: string, providedMime?: string): string {
 
 export function getPreviewKind(file: Pick<FichierPrevisualisable, 'name' | 'mimeType'>): PreviewKind {
   const mime = inferMimeType(file.name, file.mimeType);
+  if (mime === 'image/svg+xml' || /\.svg$/i.test(file.name)) return 'text';
   if (mime === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
-  if (mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name)) return 'image';
+  if (mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/i.test(file.name)) return 'image';
   if (mime.startsWith('text/') || mime === 'application/json' || /\.(txt|md|csv|json|log)$/i.test(file.name)) return 'text';
   return 'document';
 }

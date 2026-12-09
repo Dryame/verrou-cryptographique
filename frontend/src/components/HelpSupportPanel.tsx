@@ -1,12 +1,8 @@
-import React, { useState } from 'react';
 import {
   Archive,
-  CheckCircle2,
   ChevronRight,
   ExternalLink,
-  FileText,
   HelpCircle,
-  KeyRound,
   Lock,
   Mail,
   MapPin,
@@ -17,275 +13,128 @@ import {
 } from 'lucide-react';
 import { CONTACT_INFO } from '../data/landingContent';
 import type { WorkspaceTabId } from '../data/workspaceNavigation';
-import { SecurityShieldEmblem } from './BrandChrome';
-
-type HelpSectionId = 'demarrage' | 'chiffrement' | 'contacts' | 'securite' | 'support';
-
-interface HelpSectionMeta {
-  id: HelpSectionId;
-  title: string;
-  subtitle: string;
-  badgeText: string;
-  tipTitle: string;
-  tipBody: string;
-}
-
-const HELP_SECTIONS: readonly HelpSectionMeta[] = [
-  {
-    id: 'demarrage',
-    title: 'Démarrage rapide',
-    subtitle: 'Parcours complet en 4 étapes',
-    badgeText: 'Guide prêt',
-    tipTitle: 'Conseil de sécurité',
-    tipBody:
-      'Vérifiez toujours le code SAS avec votre correspondant lors du premier ajout et conservez votre code de récupération hors ligne.'
-  },
-  {
-    id: 'chiffrement',
-    title: 'Chiffrement & Coffre',
-    subtitle: 'Enveloppes .vlk, aperçu et archives',
-    badgeText: 'E2EE actif',
-    tipTitle: 'Conseil de sécurité',
-    tipBody:
-      'Activez l’archivage automatique dans Paramètres > Confidentialité pour retrouver instantanément vos échanges triés par contact.'
-  },
-  {
-    id: 'contacts',
-    title: 'Contacts & Vérification',
-    subtitle: 'Cartes publiques et code SAS',
-    badgeText: 'Ed25519 prêt',
-    tipTitle: 'Conseil de sécurité',
-    tipBody:
-      'Ne partagez jamais votre phrase secrète. Seule votre carte VERROU-CARTE publique doit être transmise à vos interlocuteurs.'
-  },
-  {
-    id: 'securite',
-    title: 'Sécurité & Révocation',
-    subtitle: 'Argon2id local et code hors ligne',
-    badgeText: 'Protection active',
-    tipTitle: 'Conseil de sécurité',
-    tipBody:
-      'En cas de perte ou de vol d’appareil, utilisez votre code VLK-RECOVERY-V1 pour révoquer immédiatement votre ancienne clé.'
-  },
-  {
-    id: 'support',
-    title: 'Support direct',
-    subtitle: 'Coordonnées et assistance FASOLOCK',
-    badgeText: 'Assistance ouverte',
-    tipTitle: 'Conseil de sécurité',
-    tipBody:
-      'L’équipe FASOLOCK ne vous demandera jamais votre phrase secrète ni vos clés privées par téléphone ou par e-mail.'
-  }
-];
-
-function renderHelpSectionIcon(id: HelpSectionId) {
-  switch (id) {
-    case 'demarrage':
-      return <HelpCircle className="w-4 h-4" aria-hidden="true" />;
-    case 'chiffrement':
-      return <Lock className="w-4 h-4" aria-hidden="true" />;
-    case 'contacts':
-      return <Users className="w-4 h-4" aria-hidden="true" />;
-    case 'securite':
-      return <ShieldCheck className="w-4 h-4" aria-hidden="true" />;
-    case 'support':
-      return <Mail className="w-4 h-4" aria-hidden="true" />;
-  }
-}
 
 interface HelpSupportPanelProps {
   onNavigateTab: (tab: WorkspaceTabId) => void;
 }
 
+const GUIDE_STEPS: ReadonlyArray<{
+  num: string;
+  title: string;
+  summary: string;
+  target: WorkspaceTabId;
+  actionLabel: string;
+  icon: 'users' | 'lock' | 'unlock' | 'archive';
+}> = [
+  {
+    num: '01',
+    title: 'Échanger vos contacts',
+    summary: 'Partagez votre lien ou scannez le QR Code de votre correspondant, puis confirmez le code SAS.',
+    target: 'contacts',
+    actionLabel: 'Contacts',
+    icon: 'users'
+  },
+  {
+    num: '02',
+    title: 'Sceller un message ou document',
+    summary: 'Choisissez le destinataire, saisissez votre message ou joignez un fichier puis partagez le lien ou le fichier .vlk.',
+    target: 'chiffrer',
+    actionLabel: 'Chiffrer',
+    icon: 'lock'
+  },
+  {
+    num: '03',
+    title: 'Ouvrir et vérifier une enveloppe',
+    summary: 'Importez le .vlk ou ouvrez le lien reçu : l’émetteur et le récepteur sont authentifiés avant toute lecture.',
+    target: 'dechiffrer',
+    actionLabel: 'Déchiffrer',
+    icon: 'unlock'
+  },
+  {
+    num: '04',
+    title: 'Archiver et protéger votre accès',
+    summary: 'Retrouvez vos échanges classés dans le Coffre et conservez votre code VLK-RECOVERY-V1 hors ligne.',
+    target: 'coffre',
+    actionLabel: 'Coffre',
+    icon: 'archive'
+  }
+];
+
+function renderStepIcon(icon: 'users' | 'lock' | 'unlock' | 'archive') {
+  switch (icon) {
+    case 'users':
+      return <Users className="w-4 h-4" aria-hidden="true" />;
+    case 'lock':
+      return <Lock className="w-4 h-4" aria-hidden="true" />;
+    case 'unlock':
+      return <Unlock className="w-4 h-4" aria-hidden="true" />;
+    case 'archive':
+      return <Archive className="w-4 h-4" aria-hidden="true" />;
+  }
+}
+
 export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
-  const [activeSection, setActiveSection] = useState<HelpSectionId>('demarrage');
-  const activeMeta = HELP_SECTIONS.find(item => item.id === activeSection) ?? HELP_SECTIONS[0];
-
   return (
-    <div className="ws-settings-studio">
-      <nav className="ws-settings-menu" aria-label="Rubriques d’aide et de support">
-        {HELP_SECTIONS.map(section => {
-          const isActive = section.id === activeSection;
-          return (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => setActiveSection(section.id)}
-              className={`ws-settings-nav-item${isActive ? ' active' : ''}`}
-              aria-current={isActive ? 'true' : undefined}
-            >
-              <span className="ws-settings-nav-icon">{renderHelpSectionIcon(section.id)}</span>
-              <span className="ws-settings-nav-copy">
-                <strong>{section.title}</strong>
-                <small>{section.subtitle}</small>
-              </span>
-              <ChevronRight className="w-4 h-4 ws-settings-nav-chevron" aria-hidden="true" />
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="ws-settings-detail" role="region" aria-label={activeMeta.title}>
-        <header className="ws-settings-detail-head">
-          <div className="ws-settings-detail-title">
-            <span className="ws-settings-detail-icon">{renderHelpSectionIcon(activeMeta.id)}</span>
-            <div>
-              <h3>{activeMeta.title}</h3>
-              <p>{activeMeta.subtitle}</p>
-            </div>
-          </div>
-          <span className="ws-detail-status-pill">
-            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{activeMeta.badgeText}</span>
+    <div className="ws-tab-grid">
+      <section className="ws-tab-card" aria-label="Guide essentiel">
+        <header className="ws-tab-card-head">
+          <span className="ws-tab-card-icon" aria-hidden="true">
+            <HelpCircle className="w-4 h-4" />
           </span>
+          <div className="ws-tab-card-title">
+            <h3>Prise en main rapide</h3>
+            <p>L’essentiel pour échanger sans jargon</p>
+          </div>
         </header>
 
-        {activeSection === 'demarrage' && (
+        <div className="ws-tab-card-body">
           <div className="ws-settings-list">
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><KeyRound className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>01 · Partagez votre carte depuis Paramètres</strong>
-                <p>Copiez ou envoyez votre clé publique VERROU-CARTE et configurez l’archivage automatique.</p>
+            {GUIDE_STEPS.map(step => (
+              <div key={step.num} className="ws-setting-line">
+                <span className="ws-help-num" aria-hidden="true">{step.num}</span>
+                <div className="ws-setting-copy">
+                  <strong>{step.title}</strong>
+                  <p>{step.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  className="ws-inline-btn"
+                  onClick={() => onNavigateTab(step.target)}
+                >
+                  {renderStepIcon(step.icon)}
+                  <span>{step.actionLabel}</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
-              <button type="button" className="ws-action-dark-btn" onClick={() => onNavigateTab('parametres')}>
-                <span>Paramètres</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Users className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>02 · Ajoutez vos correspondants dans Contacts</strong>
-                <p>Collez une seule fois la carte VERROU-CARTE d’un interlocuteur pour l’enregistrer localement.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('contacts')}>
-                <span>Contacts</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Lock className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>03 · Prévisualisez et chiffrez vos échanges</strong>
-                <p>Rédigez votre message ou joignez un document à gauche et vérifiez l’aperçu en direct à droite.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('chiffrer')}>
-                <span>Chiffrer</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Archive className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>04 · Consultez vos archives dans le Coffre</strong>
-                <p>Vos fichiers et messages authentifiés sont classés automatiquement par type et par contact.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('coffre')}>
-                <span>Coffre</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+            ))}
           </div>
-        )}
 
-        {activeSection === 'chiffrement' && (
-          <div className="ws-settings-list">
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Lock className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Enveloppes chiffrées VLK2 &amp; fichiers .vlk</strong>
-                <p>Chaque contenu est chiffré en AES-256-GCM avec scellement de clé pour le destinataire et signature Ed25519.</p>
-              </div>
-              <button type="button" className="ws-action-dark-btn" onClick={() => onNavigateTab('chiffrer')}>
-                <span>Ouvrir Chiffrer</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+          <div className="fl-help-rules">
+            <div className="fl-help-rules-head">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <strong>Règles d’or de sécurité</strong>
             </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Unlock className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Déchiffrement et visionneuse sécurisée</strong>
-                <p>Collez un bloc VLK2 ou déposez un fichier .vlk pour vérifier la signature et ouvrir le document en local.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('dechiffrer')}>
-                <span>Ouvrir Déchiffrer</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><FileText className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Coffre local chiffré par identité</strong>
-                <p>Les archives stockées dans le coffre restent chiffrées avec votre clé locale et isolées par empreinte.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('coffre')}>
-                <span>Voir le coffre</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+            <ul>
+              <li>Vos clés privées restent sur cet appareil : ne partagez jamais votre phrase secrète.</li>
+              <li>Comparez de vive voix les 6 chiffres SAS lors du premier ajout d’un contact.</li>
+              <li>En cas de perte d’appareil, utilisez votre code de récupération dans Paramètres pour révoquer l’identité.</li>
+            </ul>
           </div>
-        )}
+        </div>
+      </section>
 
-        {activeSection === 'contacts' && (
-          <div className="ws-settings-list">
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><Users className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Importation par carte VERROU-CARTE</strong>
-                <p>Une carte contact contient uniquement le prénom et les clés publiques de chiffrement et de signature.</p>
-              </div>
-              <button type="button" className="ws-action-dark-btn" onClick={() => onNavigateTab('contacts')}>
-                <span>Gérer mes contacts</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><ShieldCheck className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Vérification mutuelle par code SAS</strong>
-                <p>Comparez les 6 chiffres du code SAS par téléphone ou de vive voix pour écarter toute interception.</p>
-              </div>
-              <button type="button" className="ws-inline-btn is-tall" onClick={() => onNavigateTab('parametres')}>
-                <span>Mon code SAS</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+      <aside className="ws-tab-card" aria-label="Support direct FASOLOCK">
+        <header className="ws-tab-card-head">
+          <span className="ws-tab-card-icon" aria-hidden="true">
+            <Mail className="w-4 h-4" />
+          </span>
+          <div className="ws-tab-card-title">
+            <h3>Assistance directe</h3>
+            <p>Coordonnées officielles FASOLOCK</p>
           </div>
-        )}
+        </header>
 
-        {activeSection === 'securite' && (
-          <div className="ws-settings-list">
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><ShieldCheck className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Architecture Zéro Connaissance (Argon2id + X25519)</strong>
-                <p>Vos clés privées sont dérivées et chiffrées sur votre appareil. Le serveur ne reçoit jamais vos secrets.</p>
-              </div>
-              <span className="ws-switch-state is-on">Active</span>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><KeyRound className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Code de récupération hors ligne VLK-RECOVERY-V1</strong>
-                <p>Permet de révoquer votre identité dans l’annuaire même sans accès à votre appareil ou phrase secrète.</p>
-              </div>
-              <button type="button" className="ws-action-dark-btn" onClick={() => onNavigateTab('parametres')}>
-                <span>Voir dans Compte</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeSection === 'support' && (
+        <div className="ws-tab-card-body">
           <div className="ws-settings-list">
             <div className="ws-setting-line">
               <span className="ws-setting-row-icon"><MapPin className="w-4 h-4" aria-hidden="true" /></span>
@@ -293,7 +142,7 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
                 <strong>Localisation</strong>
                 <p>{CONTACT_INFO.address}</p>
               </div>
-              <span className="ws-switch-state is-on">Burkina Faso</span>
+              <span className="ws-tab-pill">Burkina Faso</span>
             </div>
 
             <div className="ws-setting-line">
@@ -305,7 +154,6 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
               <a href={CONTACT_INFO.phoneHref} className="ws-action-dark-btn">
                 <Phone className="w-4 h-4" aria-hidden="true" />
                 <span>Appeler</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </a>
             </div>
 
@@ -338,20 +186,12 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
               </a>
             </div>
           </div>
-        )}
 
-        <aside className="ws-advice-banner" aria-label={activeMeta.tipTitle}>
-          <div className="ws-advice-emblem">
-            <SecurityShieldEmblem className="ws-advice-emblem-svg" />
-          </div>
-          <span className="ws-advice-divider" aria-hidden="true" />
-          <div className="ws-advice-copy">
-            <strong>{activeMeta.tipTitle}</strong>
-            <p>{activeMeta.tipBody}</p>
-          </div>
-          <div className="ws-advice-dots" aria-hidden="true" />
-        </aside>
-      </div>
+          <p className="ws-setting-hint">
+            L’équipe FASOLOCK ne vous demandera jamais votre phrase secrète ni vos clés privées.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }

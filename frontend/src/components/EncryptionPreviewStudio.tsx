@@ -1,21 +1,21 @@
 import {
   Archive,
+  Check,
   ChevronRight,
-  Copy,
-  Download,
   Eye,
   EyeOff,
   FileText,
   Image as ImageIcon,
   Lock,
-  MailOpen,
   MessageSquare,
-  Share2,
-  ShieldCheck
+  ShieldCheck,
+  Users
 } from 'lucide-react';
 import type { PreviewKind } from '../types/workspace';
 import { formatFileSize } from '../utils/filePreview';
-import { ShareOptions } from './BrandChrome';
+import { createOpenMessageUrl } from '../utils/magicLinks';
+import { UnifiedShareBar } from './BrandChrome';
+import { EncryptPadlockArtwork } from './SecurityArtworks';
 
 interface EncryptionPreviewStudioProps {
   senderName: string;
@@ -28,10 +28,11 @@ interface EncryptionPreviewStudioProps {
   cipherOutput: string;
   encryptCount: number;
   encryptedAttachment: { url: string; name: string } | null;
+  isFileEnvelope: boolean;
+  canNativeShareFile: boolean;
+  onNativeShareFile: () => void;
   showCiphertext: boolean;
   onToggleCiphertext: () => void;
-  showCipherShare: boolean;
-  onToggleCipherShare: () => void;
   copied: boolean;
   onCopy: (text: string) => void;
   onShareWhatsApp: (text: string) => void;
@@ -41,6 +42,12 @@ interface EncryptionPreviewStudioProps {
   onSaveEncryptedToVault: () => void;
   autoArchiveOnEncrypt: boolean;
 }
+
+const TRUST_GUARANTEES = [
+  'Confidentialité garantie',
+  'Intégrité assurée',
+  'Transmission sécurisée'
+] as const;
 
 export function EncryptionPreviewStudio({
   senderName,
@@ -53,10 +60,11 @@ export function EncryptionPreviewStudio({
   cipherOutput,
   encryptCount,
   encryptedAttachment,
+  isFileEnvelope,
+  canNativeShareFile,
+  onNativeShareFile,
   showCiphertext,
   onToggleCiphertext,
-  showCipherShare,
-  onToggleCipherShare,
   copied,
   onCopy,
   onShareWhatsApp,
@@ -68,219 +76,187 @@ export function EncryptionPreviewStudio({
 }: EncryptionPreviewStudioProps) {
   const hasCipher = Boolean(cipherOutput);
   const hasDraft = Boolean(draftMessage.trim() || attachedFile);
+  const oneClickReadUrl = !isFileEnvelope && hasCipher ? createOpenMessageUrl(cipherOutput) : null;
 
   return (
-    <aside className="ws-preview-studio ws-encrypt-studio" aria-label="Aperçu du déchiffrement destinataire et enveloppe">
-      <header className="ws-preview-studio-head">
-        <div className="ws-preview-studio-title">
-          <span className="ws-preview-studio-icon" aria-hidden="true">
-            {hasCipher ? <Lock className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-          </span>
-          <div className="ws-preview-studio-meta">
-            <strong>
-              {hasCipher
-                ? `Enveloppe prête (#${encryptCount})`
-                : 'Aperçu du déchiffrement destinataire'}
-            </strong>
-            <span>
-              {recipientName
-                ? `De ${senderName} vers ${recipientName}`
-                : 'Sélectionnez un destinataire à gauche'}
-            </span>
-          </div>
+    <aside className="ws-tab-card ws-encrypt-panel" aria-label="Aperçu du chiffrement">
+      <header className="ws-tab-card-head">
+        <span className="ws-tab-card-icon" aria-hidden="true">
+          {hasCipher ? <Lock className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+        </span>
+        <div className="ws-tab-card-title">
+          <h3>{hasCipher ? `Enveloppe scellée (#${encryptCount})` : 'Aperçu du chiffrement'}</h3>
+          <p>
+            {recipientName
+              ? `${senderName} → ${recipientName}`
+              : 'Protection locale avant transmission'}
+          </p>
         </div>
+        {hasCipher && (
+          <span className="ws-tab-pill is-ok">Scellée</span>
+        )}
       </header>
 
-      <div className="ws-preview-studio-stage">
+      <div className="ws-tab-card-body">
         {hasCipher && (
-          <div className={`ws-real-envelope is-in-studio${showCiphertext ? ' is-open' : ''}`}>
-            <div className="ws-envelope-inner">
-              <div className="ws-envelope-header-bar">
-                <div className="ws-envelope-route">
-                  <span className="ws-envelope-chip">
-                    De : <strong>{senderName}</strong>
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 ws-chev-muted" aria-hidden="true" />
-                  <span className="ws-envelope-chip">
-                    À : <strong>{recipientName || 'Destinataire'}</strong>
-                  </span>
-                </div>
-                <span className="ws-envelope-stamp">
-                  {showCiphertext ? 'OUVERTE' : 'SCELLÉE'}
-                </span>
-              </div>
-
-              {encryptedAttachment && (
-                <div className="ws-envelope-file-pocket">
-                  <div className="ws-envelope-file-info">
-                    <span className="ws-envelope-file-icon" aria-hidden="true">
-                      <ShieldCheck className="w-5 h-5" />
-                    </span>
-                    <div>
-                      <strong>{encryptedAttachment.name}.vlk</strong>
-                      <span>Conteneur scellé AES-256 · Ed25519</span>
-                    </div>
-                  </div>
-                  <a
-                    href={encryptedAttachment.url}
-                    download={`${encryptedAttachment.name}.vlk`}
-                    className="ws-envelope-dl-btn"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>Télécharger (.vlk)</span>
-                  </a>
-                </div>
-              )}
-
-              <div className={`ws-cryptogram-card${showCiphertext ? ' is-revealed' : ''}`}>
-                <div className="ws-cryptogram-toolbar">
-                  <div className="ws-cryptogram-title">
-                    {showCiphertext ? <MailOpen className="w-4 h-4" aria-hidden="true" /> : <Lock className="w-4 h-4" aria-hidden="true" />}
-                    <span>Cryptogramme VLK2</span>
-                    <span className="ws-cryptogram-len">{cipherOutput.length} car.</span>
-                  </div>
-                  <div className="ws-cryptogram-actions">
-                    <button
-                      type="button"
-                      onClick={() => onCopy(cipherOutput)}
-                      className="ws-crypto-btn"
-                    >
-                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{copied ? 'Copié !' : 'Copier'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onToggleCipherShare}
-                      className={`ws-crypto-btn${showCipherShare ? ' is-active' : ''}`}
-                    >
-                      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Partager</span>
-                    </button>
-                    {!autoArchiveOnEncrypt && (
-                      <button
-                        type="button"
-                        onClick={onSaveEncryptedToVault}
-                        disabled={cipherArchived || isSavingVaultEntry}
-                        className="ws-crypto-btn"
-                      >
-                        <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{cipherArchived ? 'Dans le coffre' : 'Archiver'}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onToggleCiphertext}
-                      className="ws-crypto-btn is-seal-toggle"
-                    >
-                      {showCiphertext ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
-                      <span>{showCiphertext ? 'Masquer' : 'Afficher VLK2'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showCiphertext ? (
-                  <pre className="ws-cryptogram-viewport" aria-label="Contenu chiffré">
-                    {cipherOutput}
-                  </pre>
-                ) : (
-                  <div className="ws-cryptogram-sealed-bar" aria-label="Contenu chiffré masqué">
-                    <div className="ws-sealed-lines" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                    <p>Le cryptogramme est scellé. Copiez, partagez ou téléchargez le fichier .vlk.</p>
-                  </div>
-                )}
-              </div>
-
-              {showCipherShare && (
-                <div className="ws-envelope-share-wrap">
-                  {encryptedAttachment && (
-                    <p className="share-file-note">Téléchargez le fichier chiffré (.vlk) ci-dessus et joignez-le dans WhatsApp ou Gmail.</p>
-                  )}
-                  <ShareOptions
-                    onWhatsApp={() => onShareWhatsApp(encryptedAttachment ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput)}
-                    onGmail={() => onShareGmail(encryptedAttachment ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Importez ce fichier dans l’onglet Déchiffrer.` : cipherOutput, 'Enveloppe chiffrée FASOLOCK')}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {(hasDraft || !hasCipher) && (
-          <div className="ws-decrypt-preview-box">
-            <div className="ws-decrypt-preview-head">
-              <span className="ws-decrypt-preview-label">
-                <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                <strong>Ce que votre correspondant verra après déchiffrement</strong>
-              </span>
+          <div className="fl-sealed-envelope-box">
+            <div className="fl-sealed-route-bar">
+              <span>De : <strong>{senderName}</strong></span>
+              <ChevronRight className="w-3.5 h-3.5 ws-chev-muted" aria-hidden="true" />
+              <span>À : <strong>{recipientName || 'Destinataire'}</strong></span>
+              <span className="fl-sealed-len">{cipherOutput.length} car.</span>
             </div>
 
-            {!hasDraft ? (
-              <div className="ws-preview-fallback is-compact">
-                <ShieldCheck className="w-9 h-9" aria-hidden="true" />
-                <strong>En attente de contenu</strong>
-                <p>
-                  Rédigez un message ou joignez un document à gauche pour prévisualiser ici le rendu exact côté destinataire.
-                </p>
+            {encryptedAttachment && isFileEnvelope && (
+              <div className="fl-sealed-file-strip">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>{encryptedAttachment.name}.vlk</span>
               </div>
-            ) : (
-              <div className="ws-decrypt-preview-body">
-                {draftMessage.trim() && (
-                  <div className="ws-preview-message-sheet">
-                    <span className="ws-preview-sheet-kicker">Message texte authentifié</span>
-                    <p>{draftMessage}</p>
-                  </div>
-                )}
+            )}
 
-                {attachedFile && (
-                  <div className="ws-preview-file-sheet">
-                    <div className="ws-preview-file-sheet-head">
-                      {attachedKind === 'image' ? <ImageIcon className="w-4 h-4" aria-hidden="true" /> : <FileText className="w-4 h-4" aria-hidden="true" />}
-                      <span>{attachedFile.name} · {formatFileSize(attachedFile.size)}</span>
-                    </div>
+            <UnifiedShareBar
+              primaryUrl={oneClickReadUrl}
+              primaryLabel="Copier le lien de lecture"
+              secondaryCopyText={cipherOutput}
+              secondaryCopyLabel="Copier le bloc chiffré"
+              downloadAttachment={
+                encryptedAttachment
+                  ? { url: encryptedAttachment.url, filename: `${encryptedAttachment.name}.vlk` }
+                  : null
+              }
+              canNativeShare={canNativeShareFile || Boolean(oneClickReadUrl)}
+              onNativeShare={onNativeShareFile}
+              helperHint={
+                !oneClickReadUrl && encryptedAttachment
+                  ? 'Téléchargez ou partagez le fichier .vlk puis joignez-le dans votre messagerie.'
+                  : undefined
+              }
+              defaultAdvancedOpen={showCiphertext}
+              advancedActions={
+                <button
+                  type="button"
+                  onClick={onToggleCiphertext}
+                  className="fl-share-chip"
+                >
+                  {showCiphertext ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                  <span>{showCiphertext ? 'Masquer le contenu technique' : 'Voir le contenu technique'}</span>
+                </button>
+              }
+              copied={copied}
+              onCopy={onCopy}
+              onWhatsApp={() =>
+                onShareWhatsApp(
+                  oneClickReadUrl
+                    ? `Message chiffré FASOLOCK — ouvrez-le directement après déverrouillage :\n${oneClickReadUrl}`
+                    : encryptedAttachment
+                      ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Ouvrez ce fichier dans l’onglet Déchiffrer.`
+                      : cipherOutput
+                )
+              }
+              onGmail={() =>
+                onShareGmail(
+                  oneClickReadUrl
+                    ? `Bonjour,\n\nVous avez reçu un message chiffré FASOLOCK. Ouvrez ce lien sécurisé sur votre appareil pour le déchiffrer en un clic :\n${oneClickReadUrl}`
+                    : encryptedAttachment
+                      ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Ouvrez ce fichier dans l’onglet Déchiffrer.`
+                      : cipherOutput,
+                  'Enveloppe chiffrée FASOLOCK'
+                )
+              }
+            />
 
-                    {attachedKind === 'image' && attachedPreviewUrl && (
-                      <div className="ws-preview-sheet-image">
-                        <img src={attachedPreviewUrl} alt={attachedFile.name} />
-                      </div>
-                    )}
-
-                    {attachedKind === 'pdf' && attachedPreviewUrl && (
-                      <object
-                        data={attachedPreviewUrl}
-                        type="application/pdf"
-                        className="ws-preview-sheet-pdf"
-                        aria-label={`Aperçu PDF de ${attachedFile.name}`}
-                      >
-                        <embed src={attachedPreviewUrl} type="application/pdf" className="ws-preview-sheet-pdf" />
-                        <p className="ws-preview-sheet-note">Document PDF prêt pour l’aperçu complet après déchiffrement.</p>
-                      </object>
-                    )}
-
-                    {attachedKind === 'text' && attachedTextContent && (
-                      <pre className="ws-preview-sheet-text">{attachedTextContent.slice(0, 4000)}</pre>
-                    )}
-
-                    {attachedKind === 'document' && (
-                      <p className="ws-preview-sheet-note">
-                        Document bureautique prêt à être scellé et déchiffré par le destinataire.
-                      </p>
-                    )}
-                  </div>
-                )}
+            {!autoArchiveOnEncrypt && (
+              <div className="fl-sealed-tools">
+                <button
+                  type="button"
+                  onClick={onSaveEncryptedToVault}
+                  disabled={cipherArchived || isSavingVaultEntry}
+                  className="ws-inline-btn"
+                >
+                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{cipherArchived ? 'Archivé dans le coffre' : 'Archiver dans le coffre'}</span>
+                </button>
               </div>
+            )}
+
+            {showCiphertext && (
+              <pre className="ws-cryptogram-viewport" aria-label="Contenu chiffré">
+                {cipherOutput}
+              </pre>
             )}
           </div>
         )}
-      </div>
 
-      <footer className="ws-preview-studio-footer">
-        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-        <span>Chiffrement local de bout en bout · Signature vérifiée</span>
-      </footer>
+        {!hasCipher && !hasDraft && (
+          <div className="fl-artwork-stage">
+            <EncryptPadlockArtwork className="fl-artwork-svg" />
+          </div>
+        )}
+
+        {!hasCipher && hasDraft && (
+          <div className="fl-draft-preview">
+            <div className="ws-decrypt-preview-body">
+              {draftMessage.trim() && (
+                <div className="ws-preview-message-sheet">
+                  <span className="ws-preview-sheet-kicker">
+                    <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Aperçu du message</span>
+                  </span>
+                  <p>{draftMessage}</p>
+                </div>
+              )}
+
+              {attachedFile && (
+                <div className="ws-preview-file-sheet">
+                  <div className="ws-preview-file-sheet-head">
+                    {attachedKind === 'image' ? <ImageIcon className="w-4 h-4" aria-hidden="true" /> : <FileText className="w-4 h-4" aria-hidden="true" />}
+                    <span>{attachedFile.name} · {formatFileSize(attachedFile.size)}</span>
+                  </div>
+
+                  {attachedKind === 'image' && attachedPreviewUrl && (
+                    <div className="ws-preview-sheet-image">
+                      <img src={attachedPreviewUrl} alt={attachedFile.name} />
+                    </div>
+                  )}
+
+                  {attachedKind === 'pdf' && attachedPreviewUrl && (
+                    <object
+                      data={attachedPreviewUrl}
+                      type="application/pdf"
+                      className="ws-preview-sheet-pdf"
+                      aria-label={`Aperçu PDF de ${attachedFile.name}`}
+                    >
+                      <embed src={attachedPreviewUrl} type="application/pdf" className="ws-preview-sheet-pdf" />
+                      <p className="ws-preview-sheet-note">Document PDF prêt pour le scellement.</p>
+                    </object>
+                  )}
+
+                  {attachedKind === 'text' && attachedTextContent && (
+                    <pre className="ws-preview-sheet-text">{attachedTextContent.slice(0, 4000)}</pre>
+                  )}
+
+                  {attachedKind === 'document' && (
+                    <p className="ws-preview-sheet-note">
+                      Document bureautique prêt à être scellé et déchiffré par le destinataire.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <ul className="fl-trust-checklist" aria-label="Garanties de protection">
+          {TRUST_GUARANTEES.map(label => (
+            <li key={label}>
+              <span className="fl-trust-check-badge" aria-hidden="true">
+                <Check className="w-3.5 h-3.5" />
+              </span>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </aside>
   );
 }
