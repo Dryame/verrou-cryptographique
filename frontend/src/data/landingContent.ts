@@ -42,7 +42,7 @@ export interface ContactChannel {
   label: string;
   value: string;
   href?: string;
-  icon: 'map' | 'phone' | 'mail' | 'linkedin';
+  icon: 'map' | 'phone' | 'mail';
 }
 
 export interface FooterLink {
@@ -208,13 +208,6 @@ export const CONTACT_CHANNELS: readonly ContactChannel[] = [
     value: CONTACT_SUPPORT_EMAIL,
     href: `mailto:${CONTACT_SUPPORT_EMAIL}`,
     icon: 'mail'
-  },
-  {
-    id: 'linkedin',
-    label: 'LinkedIn',
-    value: 'www.linkedin.com/in/yameogo-idrissa',
-    href: 'https://www.linkedin.com/in/yameogo-idrissa',
-    icon: 'linkedin'
   }
 ];
 
@@ -223,9 +216,7 @@ export const CONTACT_INFO = {
   phoneDisplay: '+226 05 81 89 59',
   phoneHref: 'tel:0022605818959',
   email: CONTACT_SUPPORT_EMAIL,
-  emailHref: `mailto:${CONTACT_SUPPORT_EMAIL}`,
-  linkedinLabel: 'linkedin.com/in/yameogo-idrissa',
-  linkedinHref: 'https://www.linkedin.com/in/yameogo-idrissa'
+  emailHref: `mailto:${CONTACT_SUPPORT_EMAIL}`
 } as const;
 
 export const FOOTER_RESOURCE_LINKS: readonly FooterLink[] = [

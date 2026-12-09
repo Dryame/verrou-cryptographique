@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   FileText,
@@ -62,14 +63,6 @@ function renderContactIcon(icon: ContactChannel['icon']) {
       return <Phone className="w-5 h-5" aria-hidden="true" />;
     case 'mail':
       return <Mail className="w-5 h-5" aria-hidden="true" />;
-    case 'linkedin':
-      return (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-          <rect width="4" height="12" x="2" y="9" />
-          <circle cx="4" cy="4" r="2" />
-        </svg>
-      );
   }
 }
 
@@ -91,6 +84,25 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
   const [contactBody, setContactBody] = useState('');
   const [contactFormError, setContactFormError] = useState('');
   const [contactFormStatus, setContactFormStatus] = useState('');
+  const [openFaqIds, setOpenFaqIds] = useState<string[]>([FAQ_ENTRIES[0].id]);
+
+  const allFaqOpen = FAQ_ENTRIES.every(entry => openFaqIds.includes(entry.id));
+
+  const toggleFaqItem = (id: string) => {
+    setOpenFaqIds(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]));
+  };
+
+  const handleFaqLearnMore = () => {
+    if (allFaqOpen) {
+      setOpenFaqIds([FAQ_ENTRIES[0].id]);
+      return;
+    }
+    setOpenFaqIds(FAQ_ENTRIES.map(entry => entry.id));
+    const listEl = document.getElementById('faq-accordion-list');
+    if (listEl) {
+      listEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
 
   const handleContactSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -320,6 +332,18 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                   sources={[publicAsset('assets/aistudio/questions_46fabb2c.png'), publicAsset('images/accueil.png')]}
                   alt="Illustration Questions fréquentes FASOLOCK — Tout comprendre sur votre sécurité"
                 />
+                <button
+                  type="button"
+                  className="fl-faq-learn-more-btn"
+                  onClick={handleFaqLearnMore}
+                  aria-expanded={allFaqOpen}
+                  aria-controls="faq-accordion-list"
+                  title={allFaqOpen ? 'Réduire toutes les réponses' : 'Déplier toutes les réponses de la FAQ'}
+                >
+                  <BookOpen className="w-4 h-4 fl-faq-learn-book" aria-hidden="true" />
+                  <span>{allFaqOpen ? 'Réduire' : 'En savoir plus'}</span>
+                  <ChevronRight className="w-4 h-4 fl-faq-learn-arrow" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
@@ -332,31 +356,40 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                 </p>
               </header>
 
-              <div className="fl-faq-list">
-                {FAQ_ENTRIES.map((entry, idx) => (
-                  <details key={entry.id} className="fl-faq-item" open={idx === 0}>
-                    <summary className="fl-faq-summary">
-                      <span className="fl-faq-num">{entry.number}</span>
-                      <span className="fl-faq-question">{entry.question}</span>
-                      <span className="fl-faq-toggle" aria-hidden="true">
-                        <Plus className="w-4 h-4" />
-                      </span>
-                    </summary>
-                    <div className="fl-faq-answer">
-                      <p>
-                        {entry.answer}
-                        {entry.actionLabel && (
-                          <>
-                            {' '}
-                            <button type="button" onClick={onOpenRecovery} className="fl-inline-link-btn">
-                              {entry.actionLabel}
-                            </button>
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  </details>
-                ))}
+              <div id="faq-accordion-list" className="fl-faq-list">
+                {FAQ_ENTRIES.map(entry => {
+                  const isOpen = openFaqIds.includes(entry.id);
+                  return (
+                    <details key={entry.id} className="fl-faq-item" open={isOpen}>
+                      <summary
+                        className="fl-faq-summary"
+                        onClick={event => {
+                          event.preventDefault();
+                          toggleFaqItem(entry.id);
+                        }}
+                      >
+                        <span className="fl-faq-num">{entry.number}</span>
+                        <span className="fl-faq-question">{entry.question}</span>
+                        <span className="fl-faq-toggle" aria-hidden="true">
+                          <Plus className="w-4 h-4" />
+                        </span>
+                      </summary>
+                      <div className="fl-faq-answer">
+                        <p>
+                          {entry.answer}
+                          {entry.actionLabel && (
+                            <>
+                              {' '}
+                              <button type="button" onClick={onOpenRecovery} className="fl-inline-link-btn">
+                                {entry.actionLabel}
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </details>
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -431,12 +431,12 @@ select {
 
 .fl-section-framed {
   position: relative;
-  border: 1.5px solid #cadcd1;
+  border: 1.5px solid #bfd7c8;
   border-radius: 26px;
-  background: linear-gradient(180deg, #ffffff 0%, #fafdfb 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbf8 100%);
   box-shadow:
-    0 18px 42px rgba(5, 44, 24, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 20px 44px rgba(5, 44, 24, 0.07),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9);
   padding: clamp(28px, 4vw, 48px) clamp(20px, 3.6vw, 44px);
 }
 
@@ -446,14 +446,14 @@ select {
   top: 0;
   left: 28px;
   right: 28px;
-  height: 3px;
+  height: 3.5px;
   border-radius: 0 0 999px 999px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(14, 100, 55, 0.42) 20%,
-    rgba(242, 183, 5, 0.85) 50%,
-    rgba(14, 100, 55, 0.42) 80%,
+    rgba(14, 100, 55, 0.48) 20%,
+    rgba(242, 183, 5, 0.92) 50%,
+    rgba(14, 100, 55, 0.48) 80%,
     transparent 100%
   );
   pointer-events: none;
@@ -481,7 +481,7 @@ select {
   line-height: 1.6;
 }
 
-/* Section 2: Principes cryptographiques (architecture claire et fluide sur mobile) */
+/* Section 2: Principes cryptographiques (cadrage architectural net et structuré) */
 .fl-pillars-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -490,21 +490,43 @@ select {
 }
 
 .fl-pillar-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 22px;
-  border-radius: 18px;
-  background: #ffffff;
-  border: 1px solid #d5e4db;
-  box-shadow: 0 8px 22px rgba(7, 36, 20, 0.04);
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fcfa 100%);
+  border: 1.5px solid #c3dccd;
+  box-shadow:
+    0 10px 24px rgba(7, 36, 20, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+.fl-pillar-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #0b5d31 0%, #19874c 60%, #f2b705 100%);
+  opacity: 0.86;
+  transition: opacity 0.18s ease;
+}
+
 .fl-pillar-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--fl-green-700);
-  box-shadow: 0 14px 28px rgba(7, 36, 20, 0.08);
+  box-shadow:
+    0 16px 34px rgba(7, 36, 20, 0.1),
+    inset 0 0 0 1px rgba(14, 111, 59, 0.12);
+}
+
+.fl-pillar-card:hover::before {
+  opacity: 1;
 }
 
 .fl-pillar-head {
@@ -512,17 +534,20 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2efe7;
 }
 
 .fl-pillar-icon-box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: #eaf5ee;
-  border: 1px solid #cbe4d4;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #eaf6ef 0%, #d8efe1 100%);
+  border: 1.5px solid #b5dac4;
+  box-shadow: 0 4px 10px rgba(7, 56, 29, 0.08);
   color: var(--fl-green-800);
   flex-shrink: 0;
 }
@@ -531,21 +556,30 @@ select {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 4px;
 }
 
 .fl-pillar-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eaf5ee;
+  border: 1px solid #c2e0cd;
   font-family: var(--fl-font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--fl-green-700);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--fl-green-800);
   font-variant-numeric: tabular-nums;
 }
 
 .fl-pillar-kicker {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--fl-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #4b6959;
 }
 
 .fl-pillar-body {
@@ -792,7 +826,7 @@ select {
   align-items: center;
 }
 
-/* Section 4: Fonctionnement simple (3 étapes claires et structurées) */
+/* Section 4: Fonctionnement simple (3 étapes cadrées et structurées) */
 .fl-steps-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -802,21 +836,37 @@ select {
 }
 
 .fl-step-card {
-  padding: 24px;
-  border-radius: 18px;
-  background: #ffffff;
-  border: 1px solid #d5e4db;
-  box-shadow: 0 8px 22px rgba(7, 36, 20, 0.04);
+  position: relative;
+  overflow: hidden;
+  padding: 26px 22px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fcfa 100%);
+  border: 1.5px solid #c3dccd;
+  box-shadow:
+    0 10px 24px rgba(7, 36, 20, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+.fl-step-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #0b5d31 0%, #168c4c 55%, #f2b705 100%);
+}
+
 .fl-step-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--fl-green-700);
-  box-shadow: 0 14px 28px rgba(7, 36, 20, 0.08);
+  box-shadow:
+    0 16px 34px rgba(7, 36, 20, 0.1),
+    inset 0 0 0 1px rgba(14, 111, 59, 0.12);
 }
 
 .fl-step-head {
@@ -825,16 +875,20 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed #cfe3d7;
 }
 
 .fl-step-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--fl-green-900);
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #0c6234 0%, #05321a 100%);
+  border: 1.5px solid rgba(242, 183, 5, 0.48);
+  box-shadow: 0 6px 14px rgba(4, 38, 20, 0.18);
   color: var(--fl-gold-400);
   flex-shrink: 0;
 }
@@ -843,7 +897,7 @@ select {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 4px;
 }
 
 .fl-step-phase {
@@ -855,11 +909,18 @@ select {
 }
 
 .fl-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #eaf5ee;
+  border: 1px solid #c2e0cd;
   font-family: var(--fl-font-mono);
-  font-size: 1.25rem;
+  font-size: 0.9rem;
   font-weight: 800;
-  line-height: 1;
-  color: #87a695;
+  line-height: 1.2;
+  color: #0b5d31;
   font-variant-numeric: tabular-nums;
 }
 
@@ -880,9 +941,11 @@ select {
 
 .fl-step-footer {
   width: 100%;
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid #e5efe9;
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eef7f1;
+  border: 1px solid #cce3d5;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -917,9 +980,10 @@ select {
 }
 
 .fl-faq-visual-card {
+  position: relative;
   border-radius: 22px;
   overflow: hidden;
-  border: 1px solid #d5e4db;
+  border: 1.5px solid #c7ddd0;
   background: #ffffff;
   box-shadow: 0 18px 40px rgba(7, 36, 20, 0.08);
 }
@@ -929,6 +993,52 @@ select {
   height: auto;
   display: block;
   object-fit: cover;
+}
+
+.fl-faq-learn-more-btn {
+  position: absolute;
+  left: 12.2%;
+  top: 86.2%;
+  width: 53.8%;
+  height: 9.8%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 clamp(12px, 1.8vw, 22px);
+  border-radius: 999px;
+  border: 2px solid #dfa400;
+  background: linear-gradient(135deg, #ffd13b 0%, #f2b705 100%);
+  color: #062816;
+  font-family: var(--fl-font-heading);
+  font-size: clamp(0.76rem, 1.25vw, 0.98rem);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(173, 125, 0, 0.24);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.fl-faq-learn-more-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow: 0 12px 24px rgba(173, 125, 0, 0.34);
+}
+
+.fl-faq-learn-more-btn:active {
+  transform: translateY(0);
+}
+
+.fl-faq-learn-more-btn:focus-visible {
+  outline: 3px solid #0b5d31;
+  outline-offset: 2px;
+}
+
+.fl-faq-learn-book,
+.fl-faq-learn-arrow {
+  flex-shrink: 0;
 }
 
 .fl-faq-content {
@@ -1299,37 +1409,21 @@ select {
   box-shadow: none;
 }
 
-/* Panneau gauche sombre émeraude */
+/* Panneau gauche : image de sécurité entièrement visible en arrière-plan */
 .auth-split-showcase {
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 64% 68%, rgba(30, 165, 87, 0.28) 0%, transparent 48%),
-    radial-gradient(circle at 12% 90%, rgba(242, 183, 5, 0.2) 0%, transparent 40%),
-    linear-gradient(148deg, #02150a 0%, #042915 48%, #074122 100%);
+  background-color: #021124;
+  background-image:
+    linear-gradient(90deg, rgba(2, 17, 36, 0.78) 0%, rgba(2, 17, 36, 0.24) 26%, rgba(2, 17, 36, 0.16) 76%, rgba(2, 17, 36, 0.72) 100%),
+    linear-gradient(180deg, rgba(2, 17, 36, 0.42) 0%, rgba(2, 17, 36, 0.08) 48%, rgba(2, 17, 36, 0.58) 100%),
+    url('/assets/aistudio/connexion_ea515142.png');
+  background-size: cover, cover, contain;
+  background-position: center, center, center;
+  background-repeat: no-repeat;
   color: #ffffff;
   display: flex;
   flex-direction: column;
-}
-
-.auth-showcase-dots {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.22;
-  background-image: radial-gradient(rgba(79, 214, 132, 0.7) 1.4px, transparent 1.4px);
-  background-size: 16px 16px;
-  mask-image: radial-gradient(circle at 48% 18%, black 0%, transparent 32%), radial-gradient(circle at 14% 92%, black 0%, transparent 26%);
-}
-
-.auth-showcase-fingerprint {
-  position: absolute;
-  right: 88px;
-  top: 40%;
-  width: 132px;
-  height: 154px;
-  color: rgba(45, 191, 104, 0.17);
-  pointer-events: none;
 }
 
 .auth-showcase-inner {
@@ -1354,7 +1448,7 @@ select {
   width: 40px;
   height: 44px;
   flex-shrink: 0;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
 .auth-showcase-shield-mark svg {
@@ -1365,7 +1459,7 @@ select {
 .auth-showcase-brand-sep {
   width: 1px;
   height: 28px;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.34);
 }
 
 .auth-showcase-brand-title {
@@ -1374,6 +1468,7 @@ select {
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
 .auth-showcase-brand-title span {
@@ -1394,6 +1489,7 @@ select {
   line-height: 1.07;
   letter-spacing: -0.03em;
   color: #ffffff;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
 }
 
 .auth-hero-accent {
@@ -1415,15 +1511,17 @@ select {
 .auth-showcase-copy p {
   font-size: 0.96rem;
   line-height: 1.56;
-  color: rgba(226, 244, 233, 0.88);
-  max-width: 380px;
+  color: rgba(240, 249, 255, 0.94);
+  max-width: 390px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
 .auth-showcase-lower {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(175px, 225px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 18px;
+  max-width: 360px;
 }
 
 .auth-showcase-features {
@@ -1439,10 +1537,12 @@ select {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 8px 14px 8px 8px;
+  padding: 9px 14px 9px 9px;
   border-radius: 12px;
-  background: rgba(6, 48, 25, 0.68);
-  border: 1px solid rgba(114, 214, 152, 0.2);
+  background: rgba(2, 20, 32, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(114, 214, 152, 0.3);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
   font-size: 0.84rem;
   font-weight: 700;
   color: #f3fbf6;
@@ -1455,23 +1555,10 @@ select {
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: rgba(242, 183, 5, 0.18);
-  border: 1px solid rgba(242, 183, 5, 0.55);
+  background: rgba(242, 183, 5, 0.2);
+  border: 1px solid rgba(242, 183, 5, 0.62);
   color: var(--fl-gold-400);
   flex-shrink: 0;
-}
-
-.auth-showcase-visual {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.auth-emblem-svg {
-  width: 100%;
-  max-width: 225px;
-  height: auto;
-  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
 }
 
 .auth-split-curve-divider {
@@ -7202,11 +7289,15 @@ a.ws-support-card:hover {
 
   .auth-split-showcase {
     border-bottom: 3px solid var(--fl-gold-500);
+    background-image:
+      linear-gradient(90deg, rgba(2, 17, 36, 0.88) 0%, rgba(2, 17, 36, 0.45) 48%, rgba(2, 17, 36, 0.22) 100%),
+      linear-gradient(180deg, rgba(2, 17, 36, 0.36) 0%, rgba(2, 17, 36, 0.52) 100%),
+      url('/assets/aistudio/connexion_ea515142.png');
+    background-size: cover, cover, contain;
+    background-position: center, center, right 16px center;
   }
 
-  .auth-split-curve-divider,
-  .auth-showcase-fingerprint,
-  .auth-showcase-visual {
+  .auth-split-curve-divider {
     display: none;
   }
 
@@ -7217,6 +7308,7 @@ a.ws-support-card:hover {
 
   .auth-showcase-lower {
     grid-template-columns: minmax(0, 1fr);
+    max-width: none;
     gap: 10px;
   }
 
@@ -7560,6 +7652,12 @@ a.ws-support-card:hover {
 
   .fl-faq-visual-card {
     border-radius: 16px;
+  }
+
+  .fl-faq-learn-more-btn {
+    padding: 0 10px;
+    gap: 5px;
+    font-size: clamp(0.74rem, 3.1vw, 0.92rem);
   }
 
   .fl-faq-summary {

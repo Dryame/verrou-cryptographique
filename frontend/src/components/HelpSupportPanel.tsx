@@ -1,7 +1,6 @@
 import {
   Archive,
   ChevronRight,
-  ExternalLink,
   HelpCircle,
   Lock,
   Mail,
@@ -166,23 +165,6 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
               <a href={CONTACT_INFO.emailHref} className="ws-inline-btn is-tall">
                 <Mail className="w-4 h-4" aria-hidden="true" />
                 <span>Écrire</span>
-              </a>
-            </div>
-
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><ExternalLink className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>LinkedIn</strong>
-                <p>{CONTACT_INFO.linkedinLabel}</p>
-              </div>
-              <a
-                href={CONTACT_INFO.linkedinHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ws-inline-btn is-tall"
-              >
-                <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                <span>Ouvrir</span>
               </a>
             </div>
           </div>

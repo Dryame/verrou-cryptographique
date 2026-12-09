@@ -12,7 +12,6 @@ import {
   UserPlus,
   Zap
 } from 'lucide-react';
-import { SecurityShieldEmblem } from './BrandChrome';
 
 export type AuthScreenMode = 'login' | 'register';
 
@@ -76,22 +75,8 @@ export function AuthSplitScreen({
     <div className="verrou-app login-page">
       <main className="auth-viewport">
         <div className="auth-split-shell">
-          {/* Panneau gauche : univers sombre émeraude & or */}
+          {/* Panneau gauche : visuel de sécurité en arrière-plan */}
           <aside className="auth-split-showcase" aria-label="Présentation sécurité FASOLOCK">
-            <div className="auth-showcase-dots" aria-hidden="true" />
-            <svg
-              className="auth-showcase-fingerprint"
-              viewBox="0 0 120 140"
-              fill="none"
-              aria-hidden="true"
-            >
-              <ellipse cx="60" cy="70" rx="52" ry="62" stroke="currentColor" strokeWidth="1.4" strokeDasharray="8 5" />
-              <ellipse cx="60" cy="70" rx="40" ry="49" stroke="currentColor" strokeWidth="1.5" strokeDasharray="12 6" />
-              <ellipse cx="60" cy="70" rx="28" ry="36" stroke="currentColor" strokeWidth="1.6" strokeDasharray="9 4" />
-              <ellipse cx="60" cy="70" rx="16" ry="22" stroke="currentColor" strokeWidth="1.6" />
-              <path d="M60 56 V84" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-
             <div className="auth-showcase-inner">
               <div className="auth-showcase-brand">
                 <span className="auth-showcase-shield-mark" aria-hidden="true">
@@ -163,10 +148,6 @@ export function AuthSplitScreen({
                     <span>Récupération 24/7</span>
                   </li>
                 </ul>
-
-                <div className="auth-showcase-visual" aria-hidden="true">
-                  <SecurityShieldEmblem className="auth-emblem-svg" />
-                </div>
               </div>
             </div>
 
