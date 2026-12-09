@@ -129,14 +129,21 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </a>
 
           <div className="fl-header-actions">
-            <PWAInstallButton className="fl-btn-ghost" label="Installer" />
-            <button type="button" onClick={onOpenRecovery} className="fl-btn-ghost">
+            <PWAInstallButton className="fl-btn-ghost fl-header-install-btn" label="Installer" />
+            <button
+              type="button"
+              onClick={onOpenRecovery}
+              className="fl-btn-ghost fl-header-revoke-btn"
+              title="Révoquer une clé"
+              aria-label="Révoquer une clé"
+            >
               <KeyRound className="w-4 h-4" aria-hidden="true" />
-              <span>Révoquer une clé</span>
+              <span className="fl-header-revoke-label">Révoquer une clé</span>
             </button>
-            <button type="button" onClick={onOpenLogin} className="fl-btn-primary">
+            <button type="button" onClick={onOpenLogin} className="fl-btn-primary fl-header-login-btn">
               <Lock className="w-4 h-4" aria-hidden="true" />
-              <span>Accéder à mon espace</span>
+              <span className="fl-label-desktop">Accéder à mon espace</span>
+              <span className="fl-label-mobile">Mon espace</span>
             </button>
           </div>
         </div>

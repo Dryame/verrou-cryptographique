@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Camera,
   ChevronRight,
@@ -75,6 +75,17 @@ export function ContactsPanel({
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState('');
   const [copiedFp, setCopiedFp] = useState(false);
+  const detailCardRef = useRef<HTMLElement | null>(null);
+
+  const handleSelectContact = (contactId: string) => {
+    setSelectedContactId(contactId);
+    setIsAddingContact(false);
+    if (typeof window !== 'undefined' && window.innerWidth <= 1120) {
+      window.requestAnimationFrame(() => {
+        detailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  };
 
   const blockedSet = useMemo(() => new Set(blockedFingerprints), [blockedFingerprints]);
   const activeContacts = useMemo(
@@ -220,15 +231,11 @@ export function ContactsPanel({
                     <div
                       role="button"
                       tabIndex={0}
-                      onClick={() => {
-                        setSelectedContactId(contact.id);
-                        setIsAddingContact(false);
-                      }}
+                      onClick={() => handleSelectContact(contact.id)}
                       onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
-                          setSelectedContactId(contact.id);
-                          setIsAddingContact(false);
+                          handleSelectContact(contact.id);
                         }
                       }}
                       className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
@@ -261,7 +268,11 @@ export function ContactsPanel({
         </section>
 
         {/* Right Card: Contact Profile Detail OR Add Contact Form */}
-        <aside className="ws-tab-card fl-contact-detail-card" aria-label={showAddForm ? 'Ajouter un contact' : 'Détails du contact'}>
+        <aside
+          ref={detailCardRef}
+          className="ws-tab-card fl-contact-detail-card"
+          aria-label={showAddForm ? 'Ajouter un contact' : 'Détails du contact'}
+        >
           {showAddForm ? (
             <>
               <header className="ws-tab-card-head">

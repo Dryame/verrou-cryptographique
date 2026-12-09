@@ -76,7 +76,7 @@ interface SettingsToggleRowProps {
 
 function SettingsToggleRow({ id, icon, title, description, checked, onToggle }: SettingsToggleRowProps) {
   return (
-    <div className="ws-setting-line">
+    <div className="ws-setting-line is-switch-row">
       <span className="ws-setting-row-icon" aria-hidden="true">{icon}</span>
       <div className="ws-setting-copy">
         <label htmlFor={id}>{title}</label>

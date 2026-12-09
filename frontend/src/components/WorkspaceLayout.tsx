@@ -14,7 +14,6 @@ import {
   X
 } from 'lucide-react';
 import {
-  WORKSPACE_CORE_TABS,
   WORKSPACE_NAV_SECTIONS,
   WORKSPACE_TAB_CONFIG,
   type WorkspaceTabId
@@ -141,9 +140,6 @@ export function WorkspaceTabShell({
                       </span>
                       <span className="ws-sidebar-item-copy">
                         <span className="ws-sidebar-item-label">{item.sidebarLabel}</span>
-                        {item.sidebarSublabel && (
-                          <span className="ws-sidebar-item-sub">{item.sidebarSublabel}</span>
-                        )}
                       </span>
                       {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
                     </button>
@@ -209,25 +205,6 @@ export function WorkspaceTabShell({
             </button>
           </div>
         </div>
-
-        <nav className="ws-mobile-quicknav" aria-label="Accès rapide aux onglets">
-          {WORKSPACE_CORE_TABS.map(itemId => {
-            const item = WORKSPACE_TAB_CONFIG[itemId];
-            const isActive = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectTab(item.id)}
-                className={`ws-mobile-quicktab${isActive ? ' active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                {renderTabIcon(item.id, 'w-4 h-4')}
-                <span>{item.sidebarLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
 
         <section className="ws-workspace-page" aria-labelledby={headingId}>
           <header className="ws-page-head">
