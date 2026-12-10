@@ -1324,7 +1324,7 @@ export default function App() {
               : activeTab === 'dechiffrer'
                 ? (decryptedText ? 'Émetteur & récepteur vérifiés' : undefined)
                 : activeTab === 'contacts'
-                  ? `${unblockedContacts.length} correspondant(s)`
+                  ? `${unblockedContacts.length} ${unblockedContacts.length > 1 ? 'contacts' : 'contact'}`
                   : activeTab === 'parametres'
                     ? activeDisplayName
                     : activeTab === 'aide'

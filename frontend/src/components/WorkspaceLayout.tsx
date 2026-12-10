@@ -106,7 +106,7 @@ export function WorkspaceTabShell({
         <div className="ws-sidebar-top">
           <div className="ws-sidebar-brand">
             <FasoLockLogo inverted />
-            <span className="ws-sidebar-brand-sub">Souveraineté numérique</span>
+            <span className="ws-sidebar-brand-sub">Sécurité • Confiance • Souveraineté</span>
           </div>
           <button
             type="button"
@@ -119,34 +119,31 @@ export function WorkspaceTabShell({
         </div>
 
         <nav className="ws-sidebar-nav" aria-label="Navigation principale">
-          {WORKSPACE_NAV_SECTIONS.map((section, sectionIndex) => (
-            <React.Fragment key={section.id}>
-              {sectionIndex > 0 && <div className="ws-sidebar-divider" aria-hidden="true" />}
-              <div className={`ws-sidebar-group ws-sidebar-group--${section.id}`}>
-                <span className="ws-sidebar-section-label">{section.title}</span>
-                {section.tabs.map(itemId => {
-                  const item = WORKSPACE_TAB_CONFIG[itemId];
-                  const isActive = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectTab(item.id)}
-                      className={`ws-sidebar-item${isActive ? ' active' : ''}`}
-                      aria-current={isActive ? 'page' : undefined}
-                    >
-                      <span className="ws-sidebar-item-icon">
-                        {renderTabIcon(item.id, 'w-4 h-4')}
-                      </span>
-                      <span className="ws-sidebar-item-copy">
-                        <span className="ws-sidebar-item-label">{item.sidebarLabel}</span>
-                      </span>
-                      {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </React.Fragment>
+          {WORKSPACE_NAV_SECTIONS.map(section => (
+            <div key={section.id} className={`ws-sidebar-group ws-sidebar-group--${section.id}`}>
+              <span className="ws-sidebar-section-label">{section.title}</span>
+              {section.tabs.map(itemId => {
+                const item = WORKSPACE_TAB_CONFIG[itemId];
+                const isActive = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`ws-sidebar-item${isActive ? ' active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <span className="ws-sidebar-item-icon">
+                      {renderTabIcon(item.id, 'w-5 h-5')}
+                    </span>
+                    <span className="ws-sidebar-item-copy">
+                      <span className="ws-sidebar-item-label">{item.sidebarLabel}</span>
+                    </span>
+                    {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
 
@@ -157,7 +154,7 @@ export function WorkspaceTabShell({
             </span>
             <div className="ws-protection-copy">
               <strong>Protection active</strong>
-              <span>Vos données sont en sécurité</span>
+              <span>Vos données sont sécurisées.</span>
             </div>
           </div>
         </div>
@@ -195,7 +192,6 @@ export function WorkspaceTabShell({
               </span>
               <span className="ws-user-pill-copy">
                 <strong className="ws-user-pill-name">{displayName}</strong>
-                <small className="ws-user-pill-role">Mon profil</small>
               </span>
               <ChevronDown className="w-3.5 h-3.5 ws-user-pill-chev" aria-hidden="true" />
             </button>
@@ -219,7 +215,12 @@ export function WorkspaceTabShell({
             </div>
             {(headerAction || headerMeta) && (
               <div className="ws-page-head-meta">
-                {headerAction ?? <span className="ws-header-meta">{headerMeta}</span>}
+                {headerAction ?? (
+                  <span className="ws-header-meta">
+                    {tab === 'contacts' && <Users className="w-4 h-4" aria-hidden="true" />}
+                    <span>{headerMeta}</span>
+                  </span>
+                )}
               </div>
             )}
           </header>

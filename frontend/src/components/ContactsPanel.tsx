@@ -1,11 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   Camera,
   ChevronRight,
   Copy,
   CreditCard,
   Eye,
   FileText,
+  Fingerprint,
   Lock,
   MessageSquare,
   Plus,
@@ -180,7 +182,7 @@ export function ContactsPanel({
           </button>
           <button type="button" className="ws-inline-btn is-tall" onClick={onOpenScanQr}>
             <Camera className="w-4 h-4" aria-hidden="true" />
-            <span>Scanner QR</span>
+            <span>Scanner un QR</span>
           </button>
           <button
             type="button"
@@ -203,7 +205,9 @@ export function ContactsPanel({
         <section className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
           <header className="fl-contacts-subhead">
             <div className="fl-contacts-subhead-left">
-              <Users className="w-4 h-4" aria-hidden="true" />
+              <span className="fl-contacts-subhead-icon" aria-hidden="true">
+                <Users className="w-4 h-4" />
+              </span>
               <h3>Mes contacts</h3>
             </div>
             <span className="fl-contacts-count-badge">{activeContacts.length}</span>
@@ -223,41 +227,76 @@ export function ContactsPanel({
               <p>Aucun contact ne correspond à « {contactSearch} ».</p>
             </div>
           ) : (
-            <ul className={`fl-contact-rows${compactLists ? ' is-compact' : ''}`} aria-label="Correspondants">
-              {filteredContacts.map(contact => {
-                const isSelected = !showAddForm && selectedContact?.id === contact.id;
-                return (
-                  <li key={contact.id}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleSelectContact(contact.id)}
-                      onKeyDown={event => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          handleSelectContact(contact.id);
-                        }
-                      }}
-                      className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
-                    >
-                      <span className="fl-contact-avatar" aria-hidden="true">
-                        {getInitials(contact.name)}
-                      </span>
-                      <div className="fl-contact-row-copy">
-                        <div className="fl-contact-row-top">
-                          <strong>{contact.name}</strong>
-                          <span className="fl-contact-sas-tag">SAS {contact.sasCode}</span>
+            <>
+              <ul className={`fl-contact-rows${compactLists ? ' is-compact' : ''}`} aria-label="Correspondants">
+                {filteredContacts.map(contact => {
+                  const isSelected = !showAddForm && selectedContact?.id === contact.id;
+                  return (
+                    <li key={contact.id}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleSelectContact(contact.id)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handleSelectContact(contact.id);
+                          }
+                        }}
+                        className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
+                      >
+                        <span className="fl-contact-avatar" aria-hidden="true">
+                          <span>{getInitials(contact.name)}</span>
+                          <span className="fl-avatar-verified-dot" />
+                        </span>
+                        <div className="fl-contact-row-copy">
+                          <div className="fl-contact-row-top">
+                            <strong>{contact.name}</strong>
+                            <span className="fl-contact-sas-tag">SAS {contact.sasCode}</span>
+                          </div>
+                          <small>{contact.empreinte.slice(0, 10)}…{contact.empreinte.slice(-6)}</small>
                         </div>
-                        <small>{contact.empreinte.slice(0, 10)}…{contact.empreinte.slice(-6)}</small>
+                        <span className="fl-contact-row-arrow" aria-hidden="true">
+                          <ChevronRight className="w-4 h-4" />
+                        </span>
                       </div>
-                      <span className="fl-contact-row-arrow" aria-hidden="true">
-                        <ChevronRight className="w-4 h-4" />
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="fl-contacts-verified-footer" aria-hidden="true">
+                <svg className="fl-contacts-card-art" viewBox="0 0 180 120" fill="none">
+                  <ellipse cx="90" cy="108" rx="64" ry="8" fill="#d9ede0" />
+                  <g transform="rotate(-8 82 60)">
+                    <rect x="30" y="30" width="96" height="62" rx="11" fill="url(#flCardGreen)" stroke="#0d6e39" strokeWidth="1.5" />
+                    <circle cx="53" cy="54" r="7.5" fill="#e9fff2" />
+                    <path d="M41 74c0-6.6 5.4-11 12-11s12 4.4 12 11" fill="#e9fff2" />
+                    <rect x="74" y="47" width="38" height="6" rx="3" fill="#bcefd0" />
+                    <rect x="74" y="59" width="28" height="5" rx="2.5" fill="#89dba9" />
+                    <rect x="74" y="70" width="20" height="4.5" rx="2.25" fill="#5fc487" />
+                  </g>
+                  <path
+                    d="M126 36l24 9v18c0 17-10.2 28.8-24 34-13.8-5.2-24-17-24-34V45l24-9Z"
+                    fill="#04391c"
+                    stroke="#f2b705"
+                    strokeWidth="3.5"
+                  />
+                  <path d="M116 66l7 7 14-15" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M148 27l7-9M157 38l11-3M136 22l2-10" stroke="#f2b705" strokeWidth="3.2" strokeLinecap="round" />
+                  <defs>
+                    <linearGradient id="flCardGreen" x1="30" y1="30" x2="126" y2="92" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#1fa65c" />
+                      <stop offset="100%" stopColor="#096232" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <strong>
+                  {activeContacts.length} {activeContacts.length > 1 ? 'contacts enregistrés' : 'contact enregistré'}
+                </strong>
+                <span>Vos correspondants vérifiés apparaîtront ici.</span>
+              </div>
+            </>
           )}
         </section>
 
@@ -345,9 +384,15 @@ export function ContactsPanel({
           ) : selectedContact ? (
             <>
               <div className="fl-detail-head">
+                <svg className="fl-detail-head-wave" viewBox="0 0 600 130" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 95 Q160 120 340 72 T600 48 L600 130 L0 130 Z" fill="rgba(255,255,255,0.06)" />
+                  <path d="M240 130 Q430 112 600 74 L600 94 Q445 122 290 130 Z" fill="#f2b705" fillOpacity="0.88" />
+                </svg>
+
                 <div className="fl-detail-identity">
                   <span className="fl-detail-avatar" aria-hidden="true">
-                    {getInitials(selectedContact.name)}
+                    <span>{getInitials(selectedContact.name)}</span>
+                    <span className="fl-avatar-verified-dot is-lg" />
                   </span>
                   <div className="fl-detail-name-col">
                     <h3>{selectedContact.name}</h3>
@@ -414,26 +459,41 @@ export function ContactsPanel({
                 {detailTab === 'profil' && (
                   <dl className="fl-detail-kv-list">
                     <div className="fl-detail-kv-row">
-                      <dt>Code SAS</dt>
+                      <dt>
+                        <span className="fl-kv-icon" aria-hidden="true"><QrCode className="w-4 h-4" /></span>
+                        <span>Code SAS</span>
+                      </dt>
                       <dd>
                         <span className="fl-sas-inline-chip">{selectedContact.sasCode}</span>
                       </dd>
                     </div>
                     <div className="fl-detail-kv-row">
-                      <dt>Empreinte</dt>
+                      <dt>
+                        <span className="fl-kv-icon" aria-hidden="true"><Fingerprint className="w-4 h-4" /></span>
+                        <span>Empreinte</span>
+                      </dt>
                       <dd className="ws-mono-inline">
-                        {selectedContact.empreinte.slice(0, 14)}…{selectedContact.empreinte.slice(-10)}
+                        {selectedContact.empreinte.slice(0, 12)}…{selectedContact.empreinte.slice(-8)}
                         {copiedFp && <span className="fl-copied-tag"> Copié</span>}
                       </dd>
                     </div>
                     <div className="fl-detail-kv-row">
-                      <dt>Statut</dt>
+                      <dt>
+                        <span className="fl-kv-icon" aria-hidden="true"><ShieldCheck className="w-4 h-4" /></span>
+                        <span>Statut</span>
+                      </dt>
                       <dd>
-                        <span className="fl-status-inline">Correspondant actif</span>
+                        <span className="fl-status-inline">
+                          <span className="fl-status-dot" aria-hidden="true" />
+                          <span>Correspondant actif</span>
+                        </span>
                       </dd>
                     </div>
                     <div className="fl-detail-kv-row">
-                      <dt>Échanges archivés</dt>
+                      <dt>
+                        <span className="fl-kv-icon" aria-hidden="true"><Archive className="w-4 h-4" /></span>
+                        <span>Échanges archivés</span>
+                      </dt>
                       <dd>{contactArchives.length} archive(s)</dd>
                     </div>
                   </dl>

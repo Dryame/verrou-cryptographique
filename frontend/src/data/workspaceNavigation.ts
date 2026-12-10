@@ -39,12 +39,12 @@ export const DECHIFFREMENT_IMAGE_CANDIDATES = [
 export const WORKSPACE_NAV_SECTIONS: readonly WorkspaceNavSection[] = [
   {
     id: 'main',
-    title: 'Espace cryptographique',
+    title: 'Espace Cryptographique',
     tabs: ['chiffrer', 'dechiffrer', 'contacts', 'coffre']
   },
   {
     id: 'utility',
-    title: 'Système & aide',
+    title: 'Système & Aide',
     tabs: ['parametres', 'aide']
   }
 ];
@@ -101,7 +101,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Annuaire & ajout',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Contacts',
-    cardSubtitle: 'Retrouvez facilement vos correspondants VERROU.',
+    cardSubtitle: 'Gérez vos correspondants et vos échanges en toute sécurité.',
     whyTitle: 'Annuaire local',
     whyLead: 'Gérez vos correspondants en un seul endroit.',
     whyPoints: [
