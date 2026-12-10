@@ -226,23 +226,22 @@ export function WorkspaceTabShell({
 
           <div className="ws-page-body">{children}</div>
 
-          <svg
-            className="ws-page-bottom-wave"
-            viewBox="0 0 1440 84"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 72C260 44 480 86 780 62C1060 40 1250 18 1440 36V84H0V72Z"
-              fill="#f2b705"
-              opacity="0.72"
-            />
-            <path
-              d="M0 78C320 56 620 88 940 58C1180 35 1330 28 1440 48V84H0V78Z"
-              fill="#0c6e3a"
-              opacity="0.92"
-            />
-          </svg>
+          <footer className="ws-dashboard-footer" aria-label="Pied de page de l’espace">
+            <div className="ws-dashboard-footer-brand">
+              <span className="ws-dashboard-footer-badge" aria-hidden="true">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              <div className="ws-dashboard-footer-copy">
+                <strong>FASOLOCK</strong>
+                <span>Protection locale active · Clés conservées sur cet appareil</span>
+              </div>
+            </div>
+            <div className="ws-dashboard-footer-meta">
+              <span>© 2026 FASOLOCK</span>
+              <span className="ws-dashboard-footer-dot" aria-hidden="true" />
+              <span>Souveraineté numérique</span>
+            </div>
+          </footer>
         </section>
       </div>
     </div>

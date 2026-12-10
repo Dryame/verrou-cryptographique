@@ -1,13 +1,11 @@
 import {
   Archive,
-  ChevronRight,
   HelpCircle,
   Lock,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
-  Unlock,
   Users
 } from 'lucide-react';
 import { CONTACT_INFO } from '../data/landingContent';
@@ -17,56 +15,42 @@ interface HelpSupportPanelProps {
   onNavigateTab: (tab: WorkspaceTabId) => void;
 }
 
-const GUIDE_STEPS: ReadonlyArray<{
+const ESSENTIALS: ReadonlyArray<{
   num: string;
   title: string;
   summary: string;
   target: WorkspaceTabId;
-  actionLabel: string;
-  icon: 'users' | 'lock' | 'unlock' | 'archive';
+  icon: 'users' | 'lock' | 'archive';
 }> = [
   {
     num: '01',
-    title: 'Échanger vos contacts',
-    summary: 'Partagez votre lien ou scannez le QR Code de votre correspondant, puis confirmez le code SAS.',
+    title: 'Ajouter un contact',
+    summary: 'Scannez son QR Code ou collez sa carte, puis vérifiez le code SAS.',
     target: 'contacts',
-    actionLabel: 'Contacts',
     icon: 'users'
   },
   {
     num: '02',
-    title: 'Sceller un message ou document',
-    summary: 'Choisissez le destinataire, saisissez votre message ou joignez un fichier puis partagez le lien ou le fichier .vlk.',
+    title: 'Chiffrer & Déchiffrer',
+    summary: 'Scellez vos messages ou fichiers (.vlk) et ouvrez-les en un clic.',
     target: 'chiffrer',
-    actionLabel: 'Chiffrer',
     icon: 'lock'
   },
   {
     num: '03',
-    title: 'Ouvrir et vérifier une enveloppe',
-    summary: 'Importez le .vlk ou ouvrez le lien reçu : l’émetteur et le récepteur sont authentifiés avant toute lecture.',
-    target: 'dechiffrer',
-    actionLabel: 'Déchiffrer',
-    icon: 'unlock'
-  },
-  {
-    num: '04',
-    title: 'Archiver et protéger votre accès',
-    summary: 'Retrouvez vos échanges classés dans le Coffre et conservez votre code VLK-RECOVERY-V1 hors ligne.',
+    title: 'Coffre & Récupération',
+    summary: 'Retrouvez vos archives locales et gardez votre code de secours hors ligne.',
     target: 'coffre',
-    actionLabel: 'Coffre',
     icon: 'archive'
   }
 ];
 
-function renderStepIcon(icon: 'users' | 'lock' | 'unlock' | 'archive') {
+function renderEssentialIcon(icon: 'users' | 'lock' | 'archive') {
   switch (icon) {
     case 'users':
       return <Users className="w-4 h-4" aria-hidden="true" />;
     case 'lock':
       return <Lock className="w-4 h-4" aria-hidden="true" />;
-    case 'unlock':
-      return <Unlock className="w-4 h-4" aria-hidden="true" />;
     case 'archive':
       return <Archive className="w-4 h-4" aria-hidden="true" />;
   }
@@ -81,55 +65,52 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
             <HelpCircle className="w-4 h-4" />
           </span>
           <div className="ws-tab-card-title">
-            <h3>Prise en main rapide</h3>
-            <p>L’essentiel pour échanger sans jargon</p>
+            <h3>L’essentiel en 3 étapes</h3>
+            <p>Prise en main rapide</p>
           </div>
         </header>
 
         <div className="ws-tab-card-body">
           <div className="ws-settings-list">
-            {GUIDE_STEPS.map(step => (
-              <div key={step.num} className="ws-setting-line">
-                <span className="ws-help-num" aria-hidden="true">{step.num}</span>
+            {ESSENTIALS.map(item => (
+              <button
+                key={item.num}
+                type="button"
+                onClick={() => onNavigateTab(item.target)}
+                className="ws-setting-line ws-help-step-btn"
+              >
+                <span className="ws-help-num" aria-hidden="true">{item.num}</span>
                 <div className="ws-setting-copy">
-                  <strong>{step.title}</strong>
-                  <p>{step.summary}</p>
+                  <strong>{item.title}</strong>
+                  <p>{item.summary}</p>
                 </div>
-                <button
-                  type="button"
-                  className="ws-inline-btn"
-                  onClick={() => onNavigateTab(step.target)}
-                >
-                  {renderStepIcon(step.icon)}
-                  <span>{step.actionLabel}</span>
-                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
+                <span className="ws-setting-row-icon" aria-hidden="true">
+                  {renderEssentialIcon(item.icon)}
+                </span>
+              </button>
             ))}
           </div>
 
           <div className="fl-help-rules">
             <div className="fl-help-rules-head">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <strong>Règles d’or de sécurité</strong>
+              <strong>Sécurité locale</strong>
             </div>
-            <ul>
-              <li>Vos clés privées restent sur cet appareil : ne partagez jamais votre phrase secrète.</li>
-              <li>Comparez de vive voix les 6 chiffres SAS lors du premier ajout d’un contact.</li>
-              <li>En cas de perte d’appareil, utilisez votre code de récupération dans Paramètres pour révoquer l’identité.</li>
-            </ul>
+            <p className="fl-help-rule-line">
+              Vos clés privées ne quittent jamais cet appareil : ne partagez jamais votre phrase secrète.
+            </p>
           </div>
         </div>
       </section>
 
-      <aside className="ws-tab-card" aria-label="Support direct FASOLOCK">
+      <aside className="ws-tab-card" aria-label="Assistance directe">
         <header className="ws-tab-card-head">
           <span className="ws-tab-card-icon" aria-hidden="true">
             <Mail className="w-4 h-4" />
           </span>
           <div className="ws-tab-card-title">
             <h3>Assistance directe</h3>
-            <p>Coordonnées officielles FASOLOCK</p>
+            <p>Coordonnées FASOLOCK</p>
           </div>
         </header>
 
@@ -141,7 +122,6 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
                 <strong>Localisation</strong>
                 <p>{CONTACT_INFO.address}</p>
               </div>
-              <span className="ws-tab-pill">Burkina Faso</span>
             </div>
 
             <div className="ws-setting-line">
@@ -168,10 +148,6 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
               </a>
             </div>
           </div>
-
-          <p className="ws-setting-hint">
-            L’équipe FASOLOCK ne vous demandera jamais votre phrase secrète ni vos clés privées.
-          </p>
         </div>
       </aside>
     </div>

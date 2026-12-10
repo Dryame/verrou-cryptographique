@@ -58,8 +58,7 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     number: '01',
     kicker: 'Bout en bout',
     title: 'Chiffrement de bout en bout',
-    description:
-      'Seul le destinataire muni de sa clé privée locale peut déchiffrer vos messages.',
+    description: 'Seul votre destinataire peut déchiffrer vos échanges.',
     icon: 'lock'
   },
   {
@@ -67,17 +66,15 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     number: '02',
     kicker: 'Clés locales',
     title: 'Zéro connaissance serveur',
-    description:
-      'Vos clés privées restent générées et chiffrées exclusivement sur votre appareil.',
+    description: 'Vos clés restent chiffrées sur votre appareil.',
     icon: 'shield'
   },
   {
     id: 'signature-locale',
     number: '03',
     kicker: 'Intégrité vérifiée',
-    title: 'Intégrité et authenticité vérifiables',
-    description:
-      'Chaque message et fichier (.vlk) est authentifié avant toute ouverture.',
+    title: 'Authenticité vérifiable',
+    description: 'Chaque message et fichier (.vlk) est authentifié.',
     icon: 'file'
   },
   {
@@ -85,8 +82,7 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     number: '04',
     kicker: 'Autonomie totale',
     title: 'Souveraineté locale',
-    description:
-      'Vérification SAS, coffre d’archives locales et révocation hors ligne immédiate.',
+    description: 'Code SAS, coffre local et révocation hors ligne.',
     icon: 'zap'
   }
 ];
@@ -101,19 +97,19 @@ export interface SovereigntyHighlight {
 export const SOVEREIGNTY_HIGHLIGHTS: readonly SovereigntyHighlight[] = [
   {
     id: 'local-keys',
-    label: 'Génération et stockage local des clés privées',
+    label: 'Clés privées conservées sur votre appareil',
     href: '#fonctionnalites',
     icon: 'key'
   },
   {
     id: 'sas-verification',
-    label: 'Vérification d’identité par code SAS et empreinte publique',
+    label: 'Vérification mutuelle par code SAS',
     href: '#comment-ca-marche',
     icon: 'shield'
   },
   {
     id: 'offline-recovery',
-    label: 'Révocation autonome grâce au code de récupération hors ligne',
+    label: 'Révocation autonome hors ligne',
     href: '#faq',
     icon: 'refresh'
   }
@@ -124,30 +120,27 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     id: 'create-identity',
     number: '01',
     phase: 'Initialisation',
-    title: 'Créez votre identité locale',
-    description:
-      'Choisissez un nom d’utilisateur et une phrase secrète. Conservez votre code de récupération hors ligne en lieu sûr.',
-    outcome: 'Clés générées localement sur votre appareil',
+    title: 'Créez votre identité',
+    description: 'Définissez votre accès et conservez votre code de secours.',
+    outcome: 'Clés générées sur votre appareil',
     icon: 'key'
   },
   {
     id: 'exchange-cards',
     number: '02',
     phase: 'Vérification',
-    title: 'Échangez vos cartes publiques',
-    description:
-      'Ajoutez vos contacts via leur carte VERROU et vérifiez le code SAS afin d’écarter toute usurpation.',
-    outcome: 'Authentification mutuelle par code SAS',
+    title: 'Ajoutez vos contacts',
+    description: 'Scannez un QR Code et confirmez le code SAS.',
+    outcome: 'Identité vérifiée sans tiers',
     icon: 'users'
   },
   {
     id: 'encrypt-archive',
     number: '03',
     phase: 'Protection',
-    title: 'Chiffrez, partagez, archivez',
-    description:
-      'Scellez vos textes et pièces jointes (.vlk), déchiffrez-les en un clic et conservez vos copies chiffrées dans le coffre.',
-    outcome: 'Conteneurs scellés .vlk et coffre local',
+    title: 'Chiffrez et archivez',
+    description: 'Partagez vos messages ou fichiers scellés (.vlk).',
+    outcome: 'Conteneurs .vlk & coffre local',
     icon: 'lock'
   }
 ];
@@ -156,35 +149,35 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   {
     id: 'faq-public-key',
     number: '01',
-    question: 'Comment fonctionne votre clé publique pour protéger mes échanges ?',
+    question: 'À quoi sert ma clé publique ?',
     answer:
-      'Votre clé publique permet à vos contacts de chiffrer un message ou un document à votre intention. Seule votre clé privée locale permet de le déchiffrer.',
+      'Vos contacts l’utilisent pour chiffrer un envoi. Seule votre clé privée locale peut le déchiffrer.',
     icon: 'lock'
   },
   {
     id: 'faq-private-keys',
     number: '02',
-    question: 'Qui a accès à mes clés privées et où sont-elles stockées ?',
+    question: 'Où sont stockées mes clés privées ?',
     answer:
-      'Vos clés privées restent chiffrées localement dans votre navigateur à partir de votre phrase secrète. Elles ne sont jamais envoyées au serveur.',
+      'Uniquement sur votre appareil, protégées par votre phrase secrète.',
     icon: 'shield'
   },
   {
     id: 'faq-sovereignty',
     number: '03',
-    question: 'En quoi FASOLOCK garantit-il notre souveraineté numérique ?',
+    question: 'Comment la confidentialité est-elle garantie ?',
     answer:
-      'Chaque opération de chiffrement, de signature numérique et de vérification s’exécute sur votre appareil sans dépendre d’un tiers pour conserver vos secrets.',
+      'Le chiffrement, la signature et le déchiffrement s’exécutent localement sans serveur tiers.',
     icon: 'file'
   },
   {
     id: 'faq-revocation',
     number: '04',
-    question: 'Comment révoquer une identité en cas de perte ou de compromission ?',
+    question: 'Comment révoquer une clé perdue ?',
     answer:
-      'Utilisez votre code de récupération hors ligne pour révoquer immédiatement votre clé dans l’annuaire.',
+      'Utilisez votre code de récupération hors ligne pour invalider l’ancienne identité.',
     icon: 'key',
-    actionLabel: 'Ouvrir la révocation d’identité'
+    actionLabel: 'Révoquer une identité'
   }
 ];
 

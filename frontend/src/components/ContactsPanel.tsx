@@ -13,7 +13,6 @@ import {
   Save,
   Search,
   ShieldCheck,
-  Trash2,
   User,
   UserPlus,
   Users
@@ -30,7 +29,6 @@ interface ContactsPanelProps {
   vaultEntries: VaultEntry[];
   blockedFingerprints: string[];
   compactLists: boolean;
-  onDeleteContact: (contactId: string) => void;
   onAddContact: (name: string, cardText: string) => Promise<void>;
   onOpenMyQr: () => void;
   onOpenScanQr: () => void;
@@ -58,7 +56,6 @@ export function ContactsPanel({
   vaultEntries,
   blockedFingerprints,
   compactLists,
-  onDeleteContact,
   onAddContact,
   onOpenMyQr,
   onOpenScanQr,
@@ -205,8 +202,11 @@ export function ContactsPanel({
         {/* Left Card: Mes contacts (N) */}
         <section className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
           <header className="fl-contacts-subhead">
-            <Users className="w-4 h-4" aria-hidden="true" />
-            <h3>Mes contacts ({activeContacts.length})</h3>
+            <div className="fl-contacts-subhead-left">
+              <Users className="w-4 h-4" aria-hidden="true" />
+              <h3>Mes contacts</h3>
+            </div>
+            <span className="fl-contacts-count-badge">{activeContacts.length}</span>
           </header>
 
           {activeContacts.length === 0 ? (
@@ -244,21 +244,15 @@ export function ContactsPanel({
                         {getInitials(contact.name)}
                       </span>
                       <div className="fl-contact-row-copy">
-                        <strong>{contact.name}</strong>
-                        <small>SAS {contact.sasCode} · {contact.empreinte.slice(0, 8)}…{contact.empreinte.slice(-4)}</small>
+                        <div className="fl-contact-row-top">
+                          <strong>{contact.name}</strong>
+                          <span className="fl-contact-sas-tag">SAS {contact.sasCode}</span>
+                        </div>
+                        <small>{contact.empreinte.slice(0, 10)}…{contact.empreinte.slice(-6)}</small>
                       </div>
-                      <button
-                        type="button"
-                        onClick={event => {
-                          event.stopPropagation();
-                          onDeleteContact(contact.id);
-                        }}
-                        className="ws-icon-danger-btn"
-                        aria-label={`Supprimer ${contact.name}`}
-                        title={`Supprimer ${contact.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                      <span className="fl-contact-row-arrow" aria-hidden="true">
+                        <ChevronRight className="w-4 h-4" />
+                      </span>
                     </div>
                   </li>
                 );
@@ -382,15 +376,6 @@ export function ContactsPanel({
                     aria-label="Copier l’empreinte du contact"
                   >
                     <Copy className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="fl-circle-icon-btn is-danger"
-                    onClick={() => onDeleteContact(selectedContact.id)}
-                    title="Supprimer le contact"
-                    aria-label={`Supprimer ${selectedContact.name}`}
-                  >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>

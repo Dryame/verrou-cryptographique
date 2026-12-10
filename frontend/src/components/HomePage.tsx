@@ -172,8 +172,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                 <span>Votre souveraineté.</span>
               </h1>
               <p>
-                FASOLOCK chiffre et protège vos messages et documents de bout en bout,
-                avec des clés générées et conservées exclusivement sur votre appareil.
+                Chiffrez vos messages et documents de bout en bout avec vos clés locales.
               </p>
               <div className="fl-hero-cta">
                 <button type="button" onClick={onOpenLogin} className="fl-btn-gold">
@@ -189,15 +188,13 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 2 : Principes cryptographiques (architecture claire et fluide sur mobile) */}
+        {/* Section 2 : Principes cryptographiques */}
         <section id="fonctionnalites" className="fl-section-band fl-band-soft" aria-labelledby="pillars-title">
           <div className="fl-section fl-section-framed">
             <header className="fl-section-heading">
               <p className="fl-eyebrow is-dark">Principes cryptographiques</p>
-              <h2 id="pillars-title">Une protection conçue pour la confidentialité réelle</h2>
-              <p>
-                Chaque échange est chiffré et signé localement avant de quitter votre navigateur.
-              </p>
+              <h2 id="pillars-title">Confidentialité native et vérifiée</h2>
+              <p>Chiffrement et signature effectués localement avant tout envoi.</p>
             </header>
 
             <div className="fl-pillars-grid">
@@ -257,8 +254,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                   <span className="fl-highlight-burkina">Burkina Faso.</span>
                 </h2>
                 <p>
-                  FASOLOCK vous redonne le contrôle complet de vos communications sensibles et de vos
-                  documents confidentiels, sans confier vos secrets à un tiers.
+                  Gardez la maîtrise complète de vos communications et documents sensibles.
                 </p>
                 <ul className="fl-sovereignty-list">
                   {SOVEREIGNTY_HIGHLIGHTS.map(item => (
@@ -284,9 +280,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <header className="fl-section-heading fl-section-heading-center">
               <p className="fl-eyebrow is-dark">Fonctionnement simple</p>
               <h2 id="steps-title">Trois étapes pour sécuriser vos échanges</h2>
-              <p>
-                Créez votre identité en quelques secondes et échangez des contenus scellés avec vos contacts.
-              </p>
+              <p>Créez votre accès et échangez en toute confidentialité.</p>
             </header>
 
             <ol className="fl-steps-grid">
@@ -350,10 +344,8 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <div className="fl-faq-content">
               <header className="fl-faq-header">
                 <p className="fl-eyebrow is-dark">Questions fréquentes</p>
-                <h2 id="faso-faq-title">Réponses essentielles sur vos clés et votre souveraineté</h2>
-                <p>
-                  Gestion locale des clés, signature numérique authentifiée et révocation autonome sans serveur tiers.
-                </p>
+                <h2 id="faso-faq-title">Vos clés et votre souveraineté</h2>
+                <p>Clés locales, signature authentifiée et révocation autonome.</p>
               </header>
 
               <div id="faq-accordion-list" className="fl-faq-list">
@@ -400,10 +392,8 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
           <div className="fl-section fl-section-framed fl-contact-section">
             <header className="fl-section-heading fl-section-heading-center">
               <p className="fl-eyebrow is-dark">Contactez-nous</p>
-              <h2 id="contact-section-title">Discutons de vos besoins de sécurité</h2>
-              <p>
-                Une question sur FASOLOCK, un déploiement ou un accompagnement ? Envoyez-nous un message directement.
-              </p>
+              <h2 id="contact-section-title">Discutons de vos besoins</h2>
+              <p>Une question ou un accompagnement ? Écrivez-nous directement.</p>
             </header>
 
             <div className="fl-contact-grid">

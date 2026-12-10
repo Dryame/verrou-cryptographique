@@ -39,7 +39,6 @@ import {
   type ProfilLocal
 } from './crypto/cryptoService';
 import {
-  deleteStoredContact,
   listStoredContacts,
   saveStoredContact
 } from './crypto/contactsStore';
@@ -1170,16 +1169,6 @@ export default function App() {
     clearCipherResult();
   };
 
-  const handleDeleteContact = (contactId: string) => {
-    setContacts(current => current.filter(item => item.id !== contactId));
-    if (selectedRecipient === contactId) {
-      setSelectedRecipient('');
-    }
-    if (profil) {
-      void deleteStoredContact(profil.empreinte, contactId).catch(() => undefined);
-    }
-  };
-
   /* ---- ÉCRAN ACCUEIL / CONNEXION ---- */
   if (showHome) {
     return (
@@ -1828,7 +1817,6 @@ export default function App() {
               vaultEntries={vaultEntries}
               blockedFingerprints={settings.blockedContactFingerprints}
               compactLists={settings.compactLists}
-              onDeleteContact={handleDeleteContact}
               onAddContact={handleAddContact}
               onOpenMyQr={() => setShowMyQrModal(true)}
               onOpenScanQr={() => setShowScanQrModal(true)}
