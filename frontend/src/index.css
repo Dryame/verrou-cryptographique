@@ -1401,7 +1401,7 @@ select {
   max-width: none;
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   border-radius: 0;
   overflow: hidden;
   background: #ffffff;
@@ -1415,10 +1415,10 @@ select {
   overflow: hidden;
   background-color: #021124;
   background-image:
-    linear-gradient(90deg, rgba(2, 17, 36, 0.78) 0%, rgba(2, 17, 36, 0.24) 26%, rgba(2, 17, 36, 0.16) 76%, rgba(2, 17, 36, 0.72) 100%),
-    linear-gradient(180deg, rgba(2, 17, 36, 0.42) 0%, rgba(2, 17, 36, 0.08) 48%, rgba(2, 17, 36, 0.58) 100%),
+    linear-gradient(90deg, rgba(2, 17, 36, 0.72) 0%, rgba(2, 17, 36, 0.22) 34%, rgba(2, 17, 36, 0.14) 76%, rgba(2, 17, 36, 0.55) 100%),
+    linear-gradient(180deg, rgba(2, 17, 36, 0.36) 0%, rgba(2, 17, 36, 0.08) 48%, rgba(2, 17, 36, 0.48) 100%),
     url('/assets/aistudio/connexion_ea515142.png');
-  background-size: cover, cover, contain;
+  background-size: cover, cover, 100% 100%;
   background-position: center, center, center;
   background-repeat: no-repeat;
   color: #ffffff;
@@ -7034,11 +7034,11 @@ a.ws-support-card:hover {
   .auth-split-showcase {
     border-bottom: 3px solid var(--fl-gold-500);
     background-image:
-      linear-gradient(90deg, rgba(2, 17, 36, 0.88) 0%, rgba(2, 17, 36, 0.45) 48%, rgba(2, 17, 36, 0.22) 100%),
-      linear-gradient(180deg, rgba(2, 17, 36, 0.36) 0%, rgba(2, 17, 36, 0.52) 100%),
+      linear-gradient(90deg, rgba(2, 17, 36, 0.84) 0%, rgba(2, 17, 36, 0.42) 52%, rgba(2, 17, 36, 0.25) 100%),
+      linear-gradient(180deg, rgba(2, 17, 36, 0.34) 0%, rgba(2, 17, 36, 0.52) 100%),
       url('/assets/aistudio/connexion_ea515142.png');
-    background-size: cover, cover, contain;
-    background-position: center, center, right 16px center;
+    background-size: cover, cover, cover;
+    background-position: center, center, center 42%;
   }
 
   .auth-split-curve-divider {
