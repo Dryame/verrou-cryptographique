@@ -252,7 +252,6 @@ export function ContactsPanel({
                       >
                         <span className="fl-contact-avatar" aria-hidden="true">
                           <span>{getInitials(contact.name)}</span>
-                          <span className="fl-avatar-verified-dot" />
                         </span>
                         <div className="fl-contact-row-copy">
                           <div className="fl-contact-row-top">
@@ -270,36 +269,11 @@ export function ContactsPanel({
                 })}
               </ul>
 
-              <div className="fl-contacts-verified-footer" aria-hidden="true">
-                <svg className="fl-contacts-card-art" viewBox="0 0 180 120" fill="none">
-                  <ellipse cx="90" cy="108" rx="64" ry="8" fill="#d9ede0" />
-                  <g transform="rotate(-8 82 60)">
-                    <rect x="30" y="30" width="96" height="62" rx="11" fill="url(#flCardGreen)" stroke="#0d6e39" strokeWidth="1.5" />
-                    <circle cx="53" cy="54" r="7.5" fill="#e9fff2" />
-                    <path d="M41 74c0-6.6 5.4-11 12-11s12 4.4 12 11" fill="#e9fff2" />
-                    <rect x="74" y="47" width="38" height="6" rx="3" fill="#bcefd0" />
-                    <rect x="74" y="59" width="28" height="5" rx="2.5" fill="#89dba9" />
-                    <rect x="74" y="70" width="20" height="4.5" rx="2.25" fill="#5fc487" />
-                  </g>
-                  <path
-                    d="M126 36l24 9v18c0 17-10.2 28.8-24 34-13.8-5.2-24-17-24-34V45l24-9Z"
-                    fill="#04391c"
-                    stroke="#f2b705"
-                    strokeWidth="3.5"
-                  />
-                  <path d="M116 66l7 7 14-15" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M148 27l7-9M157 38l11-3M136 22l2-10" stroke="#f2b705" strokeWidth="3.2" strokeLinecap="round" />
-                  <defs>
-                    <linearGradient id="flCardGreen" x1="30" y1="30" x2="126" y2="92" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#1fa65c" />
-                      <stop offset="100%" stopColor="#096232" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <strong>
-                  {activeContacts.length} {activeContacts.length > 1 ? 'contacts enregistrés' : 'contact enregistré'}
-                </strong>
-                <span>Vos correspondants vérifiés apparaîtront ici.</span>
+              <div className="fl-contacts-compact-foot">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {activeContacts.length} {activeContacts.length > 1 ? 'correspondants actifs' : 'correspondant actif'}
+                </span>
               </div>
             </>
           )}
@@ -397,7 +371,6 @@ export function ContactsPanel({
                 <div className="fl-detail-identity">
                   <span className="fl-detail-avatar" aria-hidden="true">
                     <span>{getInitials(selectedContact.name)}</span>
-                    <span className="fl-avatar-verified-dot is-lg" />
                   </span>
                   <div className="fl-detail-name-col">
                     <h3>{selectedContact.name}</h3>
@@ -491,7 +464,7 @@ export function ContactsPanel({
                       </dt>
                       <dd className="fl-verify-dd">
                         <span className={`fl-status-inline${selectedContact.verifiedOutOfBand ? '' : ' is-pending'}`}>
-                          <span className="fl-status-dot" aria-hidden="true" />
+                          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{selectedContact.verifiedOutOfBand ? 'Vérifié hors-bande' : 'Non confirmé'}</span>
                         </span>
                         {onToggleContactVerified && (

@@ -5,6 +5,7 @@ import {
   Eye,
   FileCode,
   FileText,
+  FolderOpen,
   Image as ImageIcon,
   Lock,
   MessageSquare,
@@ -12,8 +13,7 @@ import {
   Search,
   Trash2,
   Unlock,
-  User,
-  Users
+  User
 } from 'lucide-react';
 import type { VaultCategory, VaultEntry } from '../crypto/vaultStore';
 import type { WorkspaceTabId } from '../data/workspaceNavigation';
@@ -159,8 +159,12 @@ export function VaultPanel({
       {/* Left Card: Catégories matching bottom-right panel */}
       <aside className="ws-tab-card fl-vault-cat-card" aria-label="Catégories du coffre">
         <header className="fl-contacts-subhead">
-          <Users className="w-4 h-4" aria-hidden="true" />
-          <h3>Catégories</h3>
+          <div className="fl-contacts-subhead-left">
+            <span className="fl-contacts-subhead-icon" aria-hidden="true">
+              <FolderOpen className="w-4 h-4" />
+            </span>
+            <h3>Catégories</h3>
+          </div>
         </header>
 
         <div className="fl-vault-cat-list" role="tablist" aria-label="Filtrer par catégorie">

@@ -3,105 +3,130 @@ import { useId } from 'react';
 export function EncryptPadlockArtwork({ className = '' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const bgGlow = `fl-enc-glow-${uid}`;
+  const orbBg = `fl-enc-orb-${uid}`;
   const docGrad = `fl-enc-doc-${uid}`;
   const lockBody = `fl-enc-lock-${uid}`;
+  const shackleGrad = `fl-enc-shackle-${uid}`;
   const goldRim = `fl-enc-gold-${uid}`;
 
   return (
     <svg viewBox="0 0 320 220" fill="none" className={className} aria-hidden="true">
       <defs>
-        <radialGradient id={bgGlow} cx="54%" cy="48%" r="48%">
-          <stop offset="0%" stopColor="#26d06b" stopOpacity="0.26" />
-          <stop offset="60%" stopColor="#f2b705" stopOpacity="0.1" />
-          <stop offset="100%" stopColor="#f5faf7" stopOpacity="0" />
+        <radialGradient id={bgGlow} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#d2f3df" stopOpacity="0.92" />
+          <stop offset="68%" stopColor="#e8f7ee" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={docGrad} x1="95" y1="22" x2="210" y2="170" gradientUnits="userSpaceOnUse">
+        <radialGradient id={orbBg} cx="45%" cy="40%" r="58%">
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#e8f5ed" />
+          <stop offset="65%" stopColor="#ddf3e5" />
+          <stop offset="100%" stopColor="#c2ead2" />
+        </radialGradient>
+        <linearGradient id={docGrad} x1="90" y1="26" x2="188" y2="156" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#eef6f1" />
         </linearGradient>
-        <linearGradient id={lockBody} x1="165" y1="90" x2="245" y2="172" gradientUnits="userSpaceOnUse">
+        <linearGradient id={lockBody} x1="162" y1="90" x2="238" y2="168" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#1ca858" />
-          <stop offset="55%" stopColor="#09542b" />
-          <stop offset="100%" stopColor="#042915" />
+          <stop offset="52%" stopColor="#096030" />
+          <stop offset="100%" stopColor="#032b15" />
+        </linearGradient>
+        <linearGradient id={shackleGrad} x1="176" y1="48" x2="224" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#35c470" />
+          <stop offset="55%" stopColor="#0a6030" />
+          <stop offset="100%" stopColor="#05381b" />
         </linearGradient>
         <linearGradient id={goldRim} x1="150" y1="60" x2="248" y2="176" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#ffe57f" />
-          <stop offset="50%" stopColor="#f2b705" />
-          <stop offset="100%" stopColor="#c48600" />
+          <stop offset="50%" stopColor="#f7b908" />
+          <stop offset="100%" stopColor="#d98c00" />
         </linearGradient>
       </defs>
 
-      <ellipse cx="166" cy="110" rx="134" ry="96" fill={`url(#${bgGlow})`} />
+      <circle cx="160" cy="108" r="96" fill={`url(#${bgGlow})`} />
+      <circle cx="158" cy="104" r="68" fill={`url(#${orbBg})`} />
 
-      {/* Back envelope wing */}
+      {/* Back golden orbital ring */}
       <path
-        d="M90 54L185 24C192 22 199 26 202 33L230 116C232 123 228 131 221 133L126 163C119 165 111 161 109 154L81 71C79 64 83 56 90 54Z"
-        fill="#d5efe0"
-        opacity="0.72"
+        d="M84 128C70 98 106 66 168 62C220 58 256 76 250 104"
+        stroke={`url(#${goldRim})`}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        opacity="0.45"
       />
 
-      {/* Crisp translucent document */}
-      <g filter="drop-shadow(0 14px 24px rgba(7, 56, 30, 0.14))">
+      {/* Crisp white document sheet */}
+      <g filter="drop-shadow(0 12px 22px rgba(7, 56, 30, 0.12))">
         <rect
-          x="104"
-          y="26"
-          width="102"
-          height="130"
+          x="96"
+          y="30"
+          width="94"
+          height="118"
           rx="14"
           fill={`url(#${docGrad})`}
-          stroke="#c5e3d1"
-          strokeWidth="1.8"
+          stroke="#d5e9dd"
+          strokeWidth="1.6"
         />
-        <rect x="122" y="48" width="54" height="7" rx="3.5" fill="#8cc9a6" />
-        <rect x="122" y="65" width="66" height="6" rx="3" fill="#bce2cb" />
-        <rect x="122" y="80" width="60" height="6" rx="3" fill="#bce2cb" />
-        <rect x="122" y="95" width="44" height="6" rx="3" fill="#d3ecdd" />
-        <circle cx="176" cy="126" r="14" fill="#e5f6ec" stroke="#85c8a1" strokeWidth="1.5" />
-        <path d="M170 126.5L174 130.5L183 121.5" stroke="#0d743c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="113" y="49" width="50" height="7" rx="3.5" fill="#ccd8d1" />
+        <rect x="113" y="65" width="60" height="6" rx="3" fill="#d9e4de" />
+        <rect x="113" y="80" width="56" height="6" rx="3" fill="#d9e4de" />
+        <rect x="113" y="95" width="46" height="6" rx="3" fill="#e2ebe6" />
+        <rect x="113" y="110" width="40" height="6" rx="3" fill="#e2ebe6" />
       </g>
 
-      {/* Golden orbital protection arc */}
-      <path
-        d="M84 128C96 168 158 188 220 166C256 153 276 127 272 104"
-        stroke={`url(#${goldRim})`}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        opacity="0.92"
-      />
-
       {/* 3D Emerald & Gold Padlock */}
-      <g filter="drop-shadow(0 14px 22px rgba(4, 37, 20, 0.28))">
+      <g filter="drop-shadow(0 16px 24px rgba(4, 37, 20, 0.28))">
         <path
-          d="M180 96V76C180 61.6 191.2 50.5 205 50.5C218.8 50.5 230 61.6 230 76V96"
-          stroke="#134e2e"
-          strokeWidth="10"
+          d="M178 96V74C178 60.2 189.2 49 203 49C216.8 49 228 60.2 228 74V96"
+          stroke={`url(#${shackleGrad})`}
+          strokeWidth="11"
           strokeLinecap="round"
         />
         <path
-          d="M180 96V76C180 61.6 191.2 50.5 205 50.5C218.8 50.5 230 61.6 230 76V96"
-          stroke="#5ee395"
-          strokeWidth="2.2"
+          d="M178 94V74C178 60.2 189.2 49 203 49C216.8 49 228 60.2 228 74V94"
+          stroke="#72e8a4"
+          strokeWidth="1.8"
           strokeLinecap="round"
-          opacity="0.7"
+          opacity="0.55"
         />
         <rect
-          x="166"
-          y="94"
+          x="164"
+          y="92"
           width="78"
           height="68"
           rx="16"
           fill={`url(#${lockBody})`}
-          stroke={`url(#${goldRim})`}
-          strokeWidth="2.4"
+          stroke="#198d4b"
+          strokeWidth="1.8"
         />
-        <circle cx="205" cy="121" r="8.5" fill={`url(#${goldRim})`} />
-        <path d="M201 127L198.5 142H211.5L209 127H201Z" fill={`url(#${goldRim})`} />
+        <rect
+          x="167"
+          y="95"
+          width="72"
+          height="62"
+          rx="13.5"
+          fill="none"
+          stroke="rgba(255,255,255,0.14)"
+          strokeWidth="1.2"
+        />
+        <circle cx="203" cy="119" r="8.2" fill={`url(#${goldRim})`} />
+        <path d="M199.4 124.5L197 141H209L206.6 124.5H199.4Z" fill={`url(#${goldRim})`} />
       </g>
 
-      {/* Subtle floating security particles */}
-      <rect x="66" y="102" width="12" height="12" rx="3" transform="rotate(-18 66 102)" fill="#77d69e" opacity="0.6" />
-      <circle cx="256" cy="56" r="5" fill="#f2b705" opacity="0.8" />
-      <circle cx="78" cy="58" r="4" fill="#1ca858" opacity="0.45" />
+      {/* Front glowing golden orbital ring */}
+      <path
+        d="M84 128C96 168 164 186 226 164C258 152 266 126 250 104"
+        stroke={`url(#${goldRim})`}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        opacity="0.96"
+      />
+
+      {/* Floating mint & gold accents matching the mockup */}
+      <rect x="64" y="106" width="12" height="12" rx="3" transform="rotate(-12 64 106)" fill="#f2b705" opacity="0.9" />
+      <rect x="254" y="54" width="10" height="10" rx="2.5" transform="rotate(14 254 54)" fill="#f2b705" opacity="0.88" />
+      <rect x="266" y="138" width="12" height="12" rx="3" transform="rotate(-10 266 138)" fill="#58b97e" opacity="0.72" />
+      <circle cx="82" cy="56" r="4" fill="#8ad8aa" opacity="0.75" />
     </svg>
   );
 }

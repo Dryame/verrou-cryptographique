@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   ShieldCheck,
   UploadCloud,
   User,
+  Users,
   X
 } from 'lucide-react';
 import { AuthSplitScreen } from './components/AuthSplitScreen';
@@ -84,6 +86,7 @@ export default function App() {
 
   const [cryptoProgress, setCryptoProgress] = useState<{ percent: number; stage: string } | null>(null);
   const cryptoAbortRef = useRef<AbortController | null>(null);
+  const recipientSelectRef = useRef<HTMLSelectElement | null>(null);
   const lockCleanupRef = useRef<() => void>(() => undefined);
 
   const cancelActiveCryptoOperation = useCallback(() => {
@@ -534,7 +537,7 @@ export default function App() {
           {activeTab === 'chiffrer' && (
             <div className="ws-tab-grid ws-tab-grid--encrypt">
               <div className="fl-encrypt-left-col">
-                <div className="ws-tab-card">
+                <div className="ws-tab-card fl-encrypt-main-card">
                   <div className="ws-form-flow">
                     <div className="ws-flow-section">
                       <div className="ws-section-header">
@@ -544,7 +547,7 @@ export default function App() {
 
                       {unblockedContacts.length > 0 && (
                         <div className="fl-quick-recipients" role="group" aria-label="Sélection rapide du destinataire">
-                          {unblockedContacts.slice(0, 5).map(contact => {
+                          {unblockedContacts.slice(0, 4).map(contact => {
                             const isActive = encrypt.selectedRecipient === contact.id;
                             return (
                               <button
@@ -556,19 +559,27 @@ export default function App() {
                                 }}
                                 className={`fl-quick-chip${isActive ? ' is-selected' : ''}`}
                               >
-                                <span className="fl-quick-chip-avatar" aria-hidden="true">
-                                  {contact.name.trim().charAt(0).toUpperCase() || 'C'}
-                                </span>
+                                <Users className="w-3.5 h-3.5 fl-quick-chip-icon" aria-hidden="true" />
                                 <span>{contact.name}</span>
                               </button>
                             );
                           })}
+                          <button
+                            type="button"
+                            onClick={() => recipientSelectRef.current?.focus()}
+                            className="fl-quick-chip fl-quick-chip-other"
+                          >
+                            <User className="w-3.5 h-3.5 fl-quick-chip-icon" aria-hidden="true" />
+                            <span>Autre contact</span>
+                            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
                         </div>
                       )}
 
                       <div className="ws-select-wrap">
                         <User className="w-4 h-4 ws-select-icon" aria-hidden="true" />
                         <select
+                          ref={recipientSelectRef}
                           id="encrypt-recipient-select"
                           value={encrypt.selectedRecipient}
                           onChange={e => {
@@ -630,7 +641,11 @@ export default function App() {
                             encrypt.clearCipherResult();
                           }}
                           className={`fl-type-card${encrypt.encryptMode === 'message' ? ' is-active' : ''}`}
+                          aria-pressed={encrypt.encryptMode === 'message'}
                         >
+                          <span className="fl-type-card-check" aria-hidden="true">
+                            {encrypt.encryptMode === 'message' && <Check className="w-3.5 h-3.5" />}
+                          </span>
                           <span className="fl-type-card-icon" aria-hidden="true">
                             <MessageSquare className="w-5 h-5" />
                           </span>
@@ -645,7 +660,11 @@ export default function App() {
                             encrypt.clearCipherResult();
                           }}
                           className={`fl-type-card${encrypt.encryptMode === 'file' ? ' is-active' : ''}`}
+                          aria-pressed={encrypt.encryptMode === 'file'}
                         >
+                          <span className="fl-type-card-check" aria-hidden="true">
+                            {encrypt.encryptMode === 'file' && <Check className="w-3.5 h-3.5" />}
+                          </span>
                           <span className="fl-type-card-icon" aria-hidden="true">
                             <FileText className="w-5 h-5" />
                           </span>
@@ -659,49 +678,57 @@ export default function App() {
                       <div className="ws-section-header">
                         <span className="ws-step-badge">2</span>
                         <label htmlFor="encrypt-message-input">Votre contenu</label>
-                        {encrypt.attachedFile && (
-                          <button
-                            type="button"
-                            className="ws-inline-btn"
-                            onClick={() => {
-                              encrypt.clearAttachedFile();
-                              encrypt.clearCipherResult();
-                            }}
-                          >
-                            <X className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Retirer</span>
-                          </button>
-                        )}
                       </div>
 
                       {encrypt.encryptMode === 'file' && (
-                        <label className={`ws-dropzone-centered is-compact${encrypt.attachedFile ? ' has-file' : ''}`}>
-                          <span className="ws-dropzone-centered-icon" aria-hidden="true">
-                            <UploadCloud className="w-6 h-6" />
-                          </span>
-                          <strong>
-                            {encrypt.attachedFile
-                              ? `${encrypt.attachedFile.name} (${formatFileSize(encrypt.attachedFile.size)})`
-                              : 'Glissez-déposez votre fichier ici'}
-                          </strong>
-                          <span>ou cliquez pour parcourir · Chiffrement en flux VLK3</span>
-                          <div className="fl-format-list" aria-hidden="true">
-                            <span>PDF</span>
-                            <span>DOC</span>
-                            <span>DOCX</span>
-                            <span>TXT</span>
-                            <span>JPG</span>
-                            <span>PNG</span>
-                          </div>
-                          <input
-                            ref={encrypt.encryptedFileInput}
-                            type="file"
-                            accept=".pdf,.doc,.docx,.txt,.csv,.json,.jpg,.jpeg,.png,.webp,.gif"
-                            className="fl-hidden-input"
-                            onClick={auth.markFileDialogInteraction}
-                            onChange={encrypt.handleDraftFileInput}
-                          />
-                        </label>
+                        <>
+                          <label className={`ws-dropzone-centered is-compact${encrypt.attachedFile ? ' has-file' : ''}`}>
+                            <span className="ws-dropzone-centered-icon" aria-hidden="true">
+                              <UploadCloud className="w-6 h-6" />
+                            </span>
+                            <strong>Glissez-déposez votre fichier ici</strong>
+                            <span>ou cliquez pour parcourir – fichiers acceptés :</span>
+                            <div className="fl-format-list" aria-hidden="true">
+                              <span>PDF</span>
+                              <span>DOC</span>
+                              <span>DOCX</span>
+                              <span>TXT</span>
+                              <span>JPG</span>
+                              <span>PNG</span>
+                            </div>
+                            <input
+                              ref={encrypt.encryptedFileInput}
+                              type="file"
+                              accept=".pdf,.doc,.docx,.txt,.csv,.json,.jpg,.jpeg,.png,.webp,.gif"
+                              className="fl-hidden-input"
+                              onClick={auth.markFileDialogInteraction}
+                              onChange={encrypt.handleDraftFileInput}
+                            />
+                          </label>
+
+                          {encrypt.attachedFile && (
+                            <div className="fl-attached-file-pill">
+                              <span className="fl-attached-file-badge" aria-hidden="true">
+                                <FileText className="w-4 h-4" />
+                              </span>
+                              <div className="fl-attached-file-meta">
+                                <strong>{encrypt.attachedFile.name}</strong>
+                                <span>{formatFileSize(encrypt.attachedFile.size)}</span>
+                              </div>
+                              <button
+                                type="button"
+                                className="fl-attached-file-remove"
+                                onClick={() => {
+                                  encrypt.clearAttachedFile();
+                                  encrypt.clearCipherResult();
+                                }}
+                                aria-label="Retirer le fichier joint"
+                              >
+                                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
 
                       <div className="ws-message-box">
@@ -710,7 +737,7 @@ export default function App() {
                         </span>
                         <textarea
                           id="encrypt-message-input"
-                          rows={encrypt.encryptMode === 'file' ? 3 : 5}
+                          rows={encrypt.encryptMode === 'file' ? 2 : 5}
                           maxLength={1000}
                           value={encrypt.message}
                           onChange={e => {
@@ -752,24 +779,26 @@ export default function App() {
                       )}
                     </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  disabled={Boolean(cryptoProgress) || needsOutOfBandVerify}
-                  onClick={() => void encrypt.performEncrypt()}
-                  className="ws-cta-capsule is-hero fl-encrypt-main-cta"
-                >
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {cryptoProgress
-                      ? 'Chiffrement en cours…'
-                      : needsOutOfBandVerify
-                        ? 'Confirmez le code SAS d’abord'
-                        : 'Chiffrer maintenant'}
-                  </span>
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+                  <div className="fl-encrypt-card-footer">
+                    <button
+                      type="button"
+                      disabled={Boolean(cryptoProgress) || needsOutOfBandVerify}
+                      onClick={() => void encrypt.performEncrypt()}
+                      className="ws-cta-capsule is-hero fl-encrypt-main-cta"
+                    >
+                      <Lock className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {cryptoProgress
+                          ? 'Chiffrement en cours…'
+                          : needsOutOfBandVerify
+                            ? 'Confirmez le code SAS d’abord'
+                            : 'Chiffrer maintenant'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <EncryptionPreviewStudio
@@ -935,16 +964,22 @@ export default function App() {
               </div>
 
               {!decrypt.decryptedText ? (
-                <aside className="fl-decrypt-showcase" aria-label="Accès sécurisé">
+                <aside className="ws-tab-card fl-decrypt-showcase" aria-label="Accès sécurisé">
+                  <header className="ws-tab-card-head">
+                    <span className="ws-tab-card-icon" aria-hidden="true">
+                      <ShieldCheck className="w-4 h-4" />
+                    </span>
+                    <div className="ws-tab-card-title">
+                      <h3>Lecture vérifiée</h3>
+                      <p>Contrôle d’intégrité et déchiffrement local</p>
+                    </div>
+                  </header>
                   <div className="fl-decrypt-showcase-visual">
                     <DecryptPadlockArtwork className="fl-decrypt-showcase-svg" />
                   </div>
-                  <div className="fl-decrypt-assurance-card">
-                    <span className="fl-assurance-shield" aria-hidden="true">
-                      <ShieldCheck className="w-5 h-5" />
-                    </span>
-                    <strong>Accès sécurisé</strong>
-                    <p>Vos données restent protégées à chaque étape.</p>
+                  <div className="fl-decrypt-assurance-line">
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                    <span>Authenticité émetteur vérifiée avant ouverture</span>
                   </div>
                 </aside>
               ) : (

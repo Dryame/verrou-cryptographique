@@ -39,12 +39,12 @@ export const DECHIFFREMENT_IMAGE_CANDIDATES = [
 export const WORKSPACE_NAV_SECTIONS: readonly WorkspaceNavSection[] = [
   {
     id: 'main',
-    title: 'Espace Cryptographique',
+    title: 'Atelier',
     tabs: ['chiffrer', 'dechiffrer', 'contacts', 'coffre']
   },
   {
     id: 'utility',
-    title: 'Système & Aide',
+    title: 'Gestion',
     tabs: ['parametres', 'aide']
   }
 ];
@@ -67,7 +67,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Messages & fichiers',
     imageCandidates: CHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Chiffrer un échange',
-    cardSubtitle: 'Protégez vos messages et fichiers avec une enveloppe souveraine.',
+    cardSubtitle: 'Scellez vos messages et fichiers avant transmission.',
     whyTitle: 'Pourquoi chiffrer ?',
     whyLead: 'Le chiffrement protège vos messages et fichiers contre tout accès non autorisé.',
     whyPoints: [
@@ -84,7 +84,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Lecture & visionneuse',
     imageCandidates: DECHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Déchiffrer un échange',
-    cardSubtitle: 'Accédez au contenu de vos messages chiffrés en toute sécurité.',
+    cardSubtitle: 'Vérifiez et ouvrez vos enveloppes et fichiers .vlk.',
     whyTitle: 'Accès sécurisé',
     whyLead: 'Vos données restent protégées et vérifiées à chaque étape.',
     whyPoints: [
@@ -98,10 +98,10 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Contacts',
     sidebarLabel: 'Contacts',
-    sidebarSublabel: 'Annuaire & ajout',
+    sidebarSublabel: 'Annuaire & SAS',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Contacts',
-    cardSubtitle: 'Gérez vos correspondants et vos échanges en toute sécurité.',
+    cardSubtitle: 'Gérez vos correspondants et la vérification hors-bande.',
     whyTitle: 'Annuaire local',
     whyLead: 'Gérez vos correspondants en un seul endroit.',
     whyPoints: [
@@ -115,12 +115,12 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Coffre sécurisé',
     sidebarLabel: 'Coffre',
-    sidebarSublabel: 'Classé par type & contact',
+    sidebarSublabel: 'Archives locales',
     imageCandidates: [publicAsset('images/coffre.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Coffre d’archives',
-    cardSubtitle: 'Retrouvez vos documents, images et messages classés par type et par contact associé.',
+    cardSubtitle: 'Retrouvez vos documents, images et messages classés par catégorie.',
     whyTitle: 'Pourquoi le coffre ?',
-    whyLead: 'Seuls vos cryptogrammes authentifiés restent stockés localement et triés selon vos préférences.',
+    whyLead: 'Seuls vos cryptogrammes authentifiés restent stockés localement.',
     whyPoints: [
       'Classement par type & contact',
       'Archivage auto paramétrable',
@@ -134,9 +134,9 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarLabel: 'Paramètres',
     imageCandidates: [publicAsset('images/profil.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Paramètres',
-    cardSubtitle: 'Centralisez votre profil, clé publique VERROU, confidentialité et archivage automatique.',
+    cardSubtitle: 'Profil, clés, sauvegarde 24 mots et préférences du coffre.',
     whyTitle: 'Contrôle total',
-    whyLead: 'Vos clés, votre code de récupération et l’archivage automatique sont centralisés ici.',
+    whyLead: 'Vos réglages essentiels centralisés sans surcharge.',
     whyPoints: [
       'Clé publique & récupération',
       'Archivage auto activable',
@@ -150,12 +150,12 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarLabel: 'Aide & Support',
     imageCandidates: [publicAsset('images/accueil.png')],
     cardTitle: 'Aide & Support',
-    cardSubtitle: 'Guide d’utilisation claire et coordonnées d’assistance directe FASOLOCK.',
+    cardSubtitle: 'L’essentiel pour démarrer et contacter l’équipe FASOLOCK.',
     whyTitle: 'Accompagnement sûr',
-    whyLead: 'Retrouvez les étapes clés pour échanger, archiver et révoquer vos accès en autonomie.',
+    whyLead: 'Étapes clés et assistance directe.',
     whyPoints: [
-      'Contacts directs sans jargon',
-      'Visionneuse intégrée',
+      'Prise en main immédiate',
+      'Clés 100 % locales',
       'Support humain réactif'
     ]
   }

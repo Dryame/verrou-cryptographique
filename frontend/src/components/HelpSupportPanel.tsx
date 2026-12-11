@@ -1,5 +1,6 @@
 import {
   Archive,
+  ChevronRight,
   HelpCircle,
   Lock,
   Mail,
@@ -25,21 +26,21 @@ const ESSENTIALS: ReadonlyArray<{
   {
     num: '01',
     title: 'Ajouter un contact',
-    summary: 'Scannez son QR Code ou collez sa carte, puis vérifiez le code SAS.',
+    summary: 'QR Code ou carte VERROU, puis vérification SAS.',
     target: 'contacts',
     icon: 'users'
   },
   {
     num: '02',
     title: 'Chiffrer & Déchiffrer',
-    summary: 'Scellez vos messages ou fichiers (.vlk) et ouvrez-les en un clic.',
+    summary: 'Messages et fichiers (.vlk) scellés localement.',
     target: 'chiffrer',
     icon: 'lock'
   },
   {
     num: '03',
-    title: 'Coffre & Récupération',
-    summary: 'Retrouvez vos archives locales et gardez votre code de secours hors ligne.',
+    title: 'Coffre & Sauvegarde 24 mots',
+    summary: 'Archives locales et phrase de secours dans Paramètres.',
     target: 'coffre',
     icon: 'archive'
   }
@@ -58,20 +59,20 @@ function renderEssentialIcon(icon: 'users' | 'lock' | 'archive') {
 
 export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
   return (
-    <div className="ws-tab-grid">
+    <div className="ws-tab-grid ws-tab-grid--help">
       <section className="ws-tab-card" aria-label="Guide essentiel">
         <header className="ws-tab-card-head">
           <span className="ws-tab-card-icon" aria-hidden="true">
             <HelpCircle className="w-4 h-4" />
           </span>
           <div className="ws-tab-card-title">
-            <h3>L’essentiel en 3 étapes</h3>
-            <p>Prise en main rapide</p>
+            <h3>Prise en main rapide</h3>
+            <p>L’essentiel en 3 gestes</p>
           </div>
         </header>
 
         <div className="ws-tab-card-body">
-          <div className="ws-settings-list">
+          <div className="ws-settings-list is-clean-rows">
             {ESSENTIALS.map(item => (
               <button
                 key={item.num}
@@ -84,46 +85,34 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
                   <strong>{item.title}</strong>
                   <p>{item.summary}</p>
                 </div>
-                <span className="ws-setting-row-icon" aria-hidden="true">
+                <span className="ws-help-row-trailing" aria-hidden="true">
                   {renderEssentialIcon(item.icon)}
+                  <ChevronRight className="w-4 h-4" />
                 </span>
               </button>
             ))}
           </div>
 
-          <div className="fl-help-rules">
-            <div className="fl-help-rules-head">
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <strong>Sécurité locale</strong>
-            </div>
-            <p className="fl-help-rule-line">
-              Vos clés privées ne quittent jamais cet appareil : ne partagez jamais votre phrase secrète.
-            </p>
+          <div className="fl-help-security-note">
+            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+            <span>Clés 100 % locales : ne partagez jamais votre phrase secrète ni vos 24 mots.</span>
           </div>
         </div>
       </section>
 
-      <aside className="ws-tab-card" aria-label="Assistance directe">
+      <aside className="ws-tab-card" aria-label="Contacter l’équipe FASOLOCK">
         <header className="ws-tab-card-head">
           <span className="ws-tab-card-icon" aria-hidden="true">
             <Mail className="w-4 h-4" />
           </span>
           <div className="ws-tab-card-title">
             <h3>Assistance directe</h3>
-            <p>Coordonnées FASOLOCK</p>
+            <p>Équipe FASOLOCK</p>
           </div>
         </header>
 
         <div className="ws-tab-card-body">
-          <div className="ws-settings-list">
-            <div className="ws-setting-line">
-              <span className="ws-setting-row-icon"><MapPin className="w-4 h-4" aria-hidden="true" /></span>
-              <div className="ws-setting-copy">
-                <strong>Localisation</strong>
-                <p>{CONTACT_INFO.address}</p>
-              </div>
-            </div>
-
+          <div className="ws-settings-list is-clean-rows">
             <div className="ws-setting-line">
               <span className="ws-setting-row-icon"><Phone className="w-4 h-4" aria-hidden="true" /></span>
               <div className="ws-setting-copy">
@@ -146,6 +135,14 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
                 <Mail className="w-4 h-4" aria-hidden="true" />
                 <span>Écrire</span>
               </a>
+            </div>
+
+            <div className="ws-setting-line">
+              <span className="ws-setting-row-icon"><MapPin className="w-4 h-4" aria-hidden="true" /></span>
+              <div className="ws-setting-copy">
+                <strong>Siège</strong>
+                <p>{CONTACT_INFO.address}</p>
+              </div>
             </div>
           </div>
         </div>

@@ -8,8 +8,7 @@ import {
   Image as ImageIcon,
   Lock,
   MessageSquare,
-  ShieldCheck,
-  Users
+  ShieldCheck
 } from 'lucide-react';
 import type { PreviewKind } from '../types/workspace';
 import { formatFileSize } from '../utils/filePreview';
@@ -81,16 +80,14 @@ export function EncryptionPreviewStudio({
 
   return (
     <aside className="ws-tab-card ws-encrypt-panel" aria-label="Aperçu du chiffrement">
-      <header className="ws-tab-card-head">
-        <span className="ws-tab-card-icon" aria-hidden="true">
-          {hasCipher ? <Lock className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+      <header className="ws-tab-card-head fl-preview-head">
+        <span className="ws-tab-card-icon fl-preview-icon" aria-hidden="true">
+          {hasCipher ? <Lock className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
         </span>
         <div className="ws-tab-card-title">
           <h3>{hasCipher ? `Enveloppe scellée (#${encryptCount})` : 'Aperçu du chiffrement'}</h3>
           <p>
-            {recipientName
-              ? `${senderName} → ${recipientName}`
-              : 'Protection locale avant transmission'}
+            {recipientName || 'Protection locale avant transmission'}
           </p>
         </div>
         {hasCipher && (
@@ -249,6 +246,11 @@ export function EncryptionPreviewStudio({
             </li>
           ))}
         </ul>
+
+        <div className="fl-preview-assurance-banner">
+          <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+          <span>Vos données sont protégées de bout en bout</span>
+        </div>
       </div>
     </aside>
   );

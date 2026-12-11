@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   HelpCircle,
+  Home,
   Lock,
   LogOut,
   Menu,
@@ -106,7 +107,7 @@ export function WorkspaceTabShell({
         <div className="ws-sidebar-top">
           <div className="ws-sidebar-brand">
             <FasoLockLogo inverted />
-            <span className="ws-sidebar-brand-sub">Sécurité • Confiance • Souveraineté</span>
+            <span className="ws-sidebar-brand-sub">Souveraineté cryptographique</span>
           </div>
           <button
             type="button"
@@ -134,7 +135,7 @@ export function WorkspaceTabShell({
                     aria-current={isActive ? 'page' : undefined}
                   >
                     <span className="ws-sidebar-item-icon">
-                      {renderTabIcon(item.id, 'w-5 h-5')}
+                      {renderTabIcon(item.id, 'w-[18px] h-[18px]')}
                     </span>
                     <span className="ws-sidebar-item-copy">
                       <span className="ws-sidebar-item-label">{item.sidebarLabel}</span>
@@ -147,14 +148,35 @@ export function WorkspaceTabShell({
           ))}
         </nav>
 
+        <svg
+          className="ws-sidebar-wave-art"
+          viewBox="0 0 260 320"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M-10 155 C60 120 150 185 270 110 L270 330 L-10 330 Z"
+            fill="rgba(16, 108, 56, 0.24)"
+          />
+          <path
+            d="M-10 218 C75 240 165 180 270 205 L270 330 L-10 330 Z"
+            fill="rgba(10, 72, 37, 0.34)"
+          />
+          <path
+            d="M-10 272 C75 268 175 224 270 168 L270 184 C178 240 78 282 -10 286 Z"
+            fill="#e8ad04"
+            fillOpacity="0.88"
+          />
+        </svg>
+
         <div className="ws-sidebar-footer-stack">
           <div className="ws-sidebar-protection">
             <span className="ws-protection-badge" aria-hidden="true">
-              <ShieldCheck className="w-5 h-5" />
+              <ShieldCheck className="w-[18px] h-[18px]" />
             </span>
             <div className="ws-protection-copy">
-              <strong>Protection active</strong>
-              <span>Vos données sont sécurisées.</span>
+              <strong>Souveraineté locale</strong>
+              <span>Clés 100 % sur cet appareil</span>
             </div>
           </div>
         </div>
@@ -174,6 +196,13 @@ export function WorkspaceTabShell({
               <Menu className="w-4 h-4" aria-hidden="true" />
               <span>Menu</span>
             </button>
+
+            <nav className="ws-topbar-breadcrumb" aria-label="Fil d’Ariane">
+              <Home className="w-3.5 h-3.5 ws-breadcrumb-home" aria-hidden="true" />
+              <span className="ws-breadcrumb-root">FASOLOCK</span>
+              <ChevronRight className="w-3.5 h-3.5 ws-breadcrumb-sep" aria-hidden="true" />
+              <span className="ws-breadcrumb-current">{cfg.navLabel}</span>
+            </nav>
           </div>
 
           <div className="ws-topbar-actions">
@@ -203,10 +232,28 @@ export function WorkspaceTabShell({
         </div>
 
         <section className="ws-workspace-page" aria-labelledby={headingId}>
+          <svg
+            className="ws-canvas-waves-bg"
+            viewBox="0 0 1200 720"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M520 0 C565 185 745 270 1200 225 L1200 0 Z"
+              fill="#e7f3ec"
+              fillOpacity="0.65"
+            />
+            <path
+              d="M680 720 C845 645 1030 650 1200 595 L1200 720 Z"
+              fill="#dff0e6"
+              fillOpacity="0.72"
+            />
+          </svg>
+
           <header className="ws-page-head">
             <div className="ws-page-head-main">
               <div className="ws-page-head-badge" aria-hidden="true">
-                {renderTabIcon(tab, 'w-6 h-6')}
+                {renderTabIcon(tab, 'w-[22px] h-[22px]')}
               </div>
               <div className="ws-page-head-copy">
                 <h2 id={headingId}>{cfg.cardTitle}</h2>
@@ -217,6 +264,7 @@ export function WorkspaceTabShell({
               <div className="ws-page-head-meta">
                 {headerAction ?? (
                   <span className="ws-header-meta">
+                    {tab === 'chiffrer' && <ShieldCheck className="w-4 h-4" aria-hidden="true" />}
                     {tab === 'contacts' && <Users className="w-4 h-4" aria-hidden="true" />}
                     <span>{headerMeta}</span>
                   </span>
@@ -229,17 +277,12 @@ export function WorkspaceTabShell({
 
           <footer className="ws-dashboard-footer" aria-label="Pied de page de l’espace">
             <div className="ws-dashboard-footer-brand">
-              <span className="ws-dashboard-footer-badge" aria-hidden="true">
-                <ShieldCheck className="w-4 h-4" />
-              </span>
-              <div className="ws-dashboard-footer-copy">
-                <strong>FASOLOCK</strong>
-                <span>Protection locale active · Clés conservées sur cet appareil</span>
-              </div>
+              <ShieldCheck className="w-4 h-4 ws-footer-shield" aria-hidden="true" />
+              <span>FASOLOCK · Chiffrement local &amp; zéro connaissance</span>
             </div>
             <div className="ws-dashboard-footer-meta">
               <span>© 2026 FASOLOCK</span>
-              <span className="ws-dashboard-footer-dot" aria-hidden="true" />
+              <span aria-hidden="true">·</span>
               <span>Souveraineté numérique</span>
             </div>
           </footer>
