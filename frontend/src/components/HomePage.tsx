@@ -128,10 +128,6 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
     setContactBody('');
   };
 
-  const heroBackgroundStyle: React.CSSProperties = {
-    backgroundImage: `linear-gradient(108deg, rgba(2, 24, 13, 0.92) 0%, rgba(4, 38, 20, 0.80) 48%, rgba(4, 38, 20, 0.56) 100%), url('${publicAsset('images/profil.png')}'), url('${publicAsset('images/accueil.png')}')`
-  };
-
   return (
     <div className="verrou-app">
       <header className="fl-header">
@@ -163,7 +159,14 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
 
       <main className="fl-landing-main">
         {/* Section 1 : Hero plein arrière-plan propre */}
-        <section id="accueil" className="fl-hero fl-hero-bg" style={heroBackgroundStyle}>
+        <section id="accueil" className="fl-hero fl-hero-bg">
+          <ResilientImage
+            sources={[publicAsset('images/profil.png'), publicAsset('images/accueil.png')]}
+            alt=""
+            className="fl-hero-bg-media"
+            aria-hidden="true"
+          />
+          <div className="fl-hero-scrim" aria-hidden="true" />
           <div className="fl-hero-inner is-fullbg">
             <div className="fl-hero-copy">
               <p className="fl-eyebrow">Sécurité numérique souveraine</p>

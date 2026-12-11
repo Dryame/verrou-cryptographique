@@ -8,11 +8,10 @@ services:
       POSTGRES_USER: verrou_user
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URL-safe POSTGRES_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      # On monte aussi les migrations pour qu'elles soient disponibles si besoin
       - ./db/migrations:/docker-entrypoint-initdb.d/migrations:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U verrou_user -d verrou_db"]
@@ -26,10 +25,9 @@ services:
     container_name: verrou_backend
     restart: unless-stopped
     environment:
-      # On utilise 'postgres' (le nom du service) et non 'db'
       DATABASE_URL: postgresql+asyncpg://verrou_user:${POSTGRES_PASSWORD}@postgres:5432/verrou_db
-      # On passe la vraie variable attendue par security_middleware.py
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      REGISTRY_SIGNING_SEED_HEX: ${REGISTRY_SIGNING_SEED_HEX:?Set a 64-hex REGISTRY_SIGNING_SEED_HEX in .env}
     ports:
       - "8000:8000"
     volumes:

@@ -23,7 +23,10 @@ export function createInviteUrl(publicCard: string): string {
 
 export function canCreateOpenMessageUrl(cipherOutput: string): boolean {
   const trimmed = cipherOutput.trim();
-  return trimmed.startsWith('VLK2:') && trimmed.length <= MAX_OPEN_CIPHER_LENGTH;
+  return (
+    (trimmed.startsWith('VLK3:') || trimmed.startsWith('VLK2:')) &&
+    trimmed.length <= MAX_OPEN_CIPHER_LENGTH
+  );
 }
 
 export function createOpenMessageUrl(cipherOutput: string): string | null {
@@ -93,7 +96,7 @@ export function parseMagicFragment(hash: string): ParsedMagicFragment | null {
     }
     try {
       const cipherText = decodeURIComponent(raw.slice('open='.length)).trim();
-      if (!cipherText.startsWith('VLK2:')) {
+      if (!cipherText.startsWith('VLK3:') && !cipherText.startsWith('VLK2:')) {
         return null;
       }
       return { kind: 'open', cipherText };

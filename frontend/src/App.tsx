@@ -1,13 +1,30 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Lock, Unlock, Archive, Copy, Check, Eye,
-  UploadCloud, ChevronRight, ChevronDown, Download,
-  ShieldCheck, User,
-  Maximize2, X,
-  MessageSquare, KeyRound,
-  FileText, ExternalLink
+  AlertTriangle,
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  KeyRound,
+  Lock,
+  Maximize2,
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+  UploadCloud,
+  User,
+  X
 } from 'lucide-react';
-import { AuthSplitScreen, type AuthScreenMode } from './components/AuthSplitScreen';
+import { AuthSplitScreen } from './components/AuthSplitScreen';
+import {
+  IdentityRotationModal,
+  MnemonicPromptModal,
+  RecoveryKitModal
+} from './components/BackupRecoveryModal';
 import {
   InviteConfirmModal,
   MyContactQrModal,
@@ -22,57 +39,15 @@ import { DecryptPadlockArtwork } from './components/SecurityArtworks';
 import { SettingsPanel } from './components/SettingsPanel';
 import { VaultPanel } from './components/VaultPanel';
 import { WorkspaceTabShell, type WorkspaceTabId } from './components/WorkspaceLayout';
-import {
-  DEFAULT_WORKSPACE_SETTINGS,
-  loadWorkspaceSettings,
-  saveWorkspaceSettings,
-  type SettingsSectionId,
-  type WorkspaceUserSettings
-} from './data/settingsStore';
-import {
-  chiffrerMessage,
-  chiffrerDonnees,
-  creerCarteContact,
-  creerCodeRecuperation,
-  identifierEtDechiffrerDonnees,
-  lireCarteContact,
-  type ProfilLocal
-} from './crypto/cryptoService';
-import {
-  listStoredContacts,
-  saveStoredContact
-} from './crypto/contactsStore';
-import {
-  chargerOuCreerIdentite,
-  confirmerSauvegardeCodeRecuperation,
-  supprimerIdentiteLocaleParEmpreinte,
-  verifierIdentiteLocaleExiste
-} from './crypto/identityStore';
-import {
-  enregistrerIdentite,
-  revoquerIdentite,
-  verifierIdentiteActive
-} from './crypto/recoveryRegistry';
-import {
-  deleteVaultEntry,
-  listVaultEntries,
-  saveVaultEntry,
-  type VaultCategory,
-  type VaultEntry
-} from './crypto/vaultStore';
-import type { Contact, FichierPrevisualisable } from './types/workspace';
-import {
-  formatFileSize,
-  getPreviewKind,
-  getVaultCategoryFromFile,
-  inferMimeType
-} from './utils/filePreview';
-import {
-  clearMagicFragmentFromUrl,
-  createInviteUrl,
-  createOpenMessageUrl,
-  parseMagicFragment
-} from './utils/magicLinks';
+import { isVlk3Binary } from './crypto/vlkStream';
+import type { SettingsSectionId } from './data/settingsStore';
+import { useAuthSession } from './hooks/useAuthSession';
+import { useContacts } from './hooks/useContacts';
+import { useDecryptFlow } from './hooks/useDecryptFlow';
+import { useEncryptFlow } from './hooks/useEncryptFlow';
+import { useVault } from './hooks/useVault';
+import { formatFileSize, sanitizeDownloadFilename } from './utils/filePreview';
+import { clearMagicFragmentFromUrl, createInviteUrl, parseMagicFragment } from './utils/magicLinks';
 
 interface LaunchFileHandle {
   getFile: () => Promise<File>;
@@ -86,296 +61,172 @@ interface LaunchQueueConsumerTarget {
   setConsumer: (consumer: (params: LaunchParamsPayload) => void | Promise<void>) => void;
 }
 
-interface FichierDechiffre {
-  name: string;
-  mimeType: string;
-  message: string;
-  donnees: Uint8Array;
-}
-
-interface LastDecryptedMeta {
-  contactName: string;
-  contactFingerprint: string;
-  contactSas?: string;
-  recipientName?: string;
-  recipientFingerprint?: string;
-  recipientSas?: string;
-  routeBoundInSignature?: boolean;
-  category: VaultCategory;
-  fileName?: string;
-  mimeType?: string;
-  sizeBytes?: number;
-}
-
 function shortFingerprint(fingerprint?: string): string {
   if (!fingerprint) return '';
   return `${fingerprint.slice(0, 8)}…${fingerprint.slice(-6)}`;
 }
 
-const FILE_MAGIC = new TextEncoder().encode('VERROU-FILE-1\0');
-const PROFILE_PHOTO_KEY_PREFIX = 'fasolock_profile_photo_';
-const REMEMBERED_USER_KEY = 'fasolock_remembered_user';
-
-function loadRememberedUsername(): string {
-  try {
-    return localStorage.getItem(REMEMBERED_USER_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function bytesToDataUrl(bytes: Uint8Array, mimeType: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const buffer = new ArrayBuffer(bytes.byteLength);
-    new Uint8Array(buffer).set(bytes);
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Impossible de lire les données du fichier.'));
-    reader.readAsDataURL(new Blob([buffer], { type: mimeType }));
-  });
-}
-
-function resizeProfilePhoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Impossible de lire l’image sélectionnée.'));
-    reader.onload = () => {
-      const src = typeof reader.result === 'string' ? reader.result : '';
-      if (!src) {
-        reject(new Error('Format d’image non reconnu.'));
-        return;
-      }
-      const img = new Image();
-      img.onerror = () => reject(new Error('Ce fichier image ne peut pas être affiché.'));
-      img.onload = () => {
-        const size = 256;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(src);
-          return;
-        }
-        const side = Math.min(img.width, img.height);
-        const sx = (img.width - side) / 2;
-        const sy = (img.height - side) / 2;
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
-      };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-async function emballerFichier(file: File, message: string): Promise<Uint8Array> {
-  const metadata = new TextEncoder().encode(JSON.stringify({
-    name: file.name,
-    mimeType: file.type || 'application/octet-stream',
-    message
-  }));
-  const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const payload = new Uint8Array(FILE_MAGIC.length + 4 + metadata.length + fileBytes.length);
-  payload.set(FILE_MAGIC);
-  new DataView(payload.buffer).setUint32(FILE_MAGIC.length, metadata.length, false);
-  payload.set(metadata, FILE_MAGIC.length + 4);
-  payload.set(fileBytes, FILE_MAGIC.length + 4 + metadata.length);
-  return payload;
-}
-
-function extraireFichier(bytes: Uint8Array): FichierDechiffre | null {
-  if (bytes.length < FILE_MAGIC.length || !FILE_MAGIC.every((byte, index) => bytes[index] === byte)) {
-    return null;
-  }
-  if (bytes.length < FILE_MAGIC.length + 4) {
-    throw new Error('Le contenu du fichier chiffré est incomplet.');
-  }
-
-  const metadataLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    .getUint32(FILE_MAGIC.length, false);
-  const fileOffset = FILE_MAGIC.length + 4 + metadataLength;
-  if (fileOffset > bytes.length) {
-    throw new Error('Les métadonnées du fichier chiffré sont invalides.');
-  }
-
-  let metadata: unknown;
-  try {
-    metadata = JSON.parse(new TextDecoder().decode(bytes.subarray(FILE_MAGIC.length + 4, fileOffset)));
-  } catch {
-    throw new Error('Les métadonnées du fichier déchiffré sont invalides.');
-  }
-  if (
-    !metadata ||
-    typeof metadata !== 'object' ||
-    !('name' in metadata) ||
-    !('mimeType' in metadata) ||
-    !('message' in metadata) ||
-    typeof metadata.name !== 'string' ||
-    typeof metadata.mimeType !== 'string' ||
-    typeof metadata.message !== 'string'
-  ) {
-    throw new Error('Les métadonnées du fichier déchiffré sont incomplètes.');
-  }
-
-  return {
-    name: metadata.name,
-    mimeType: metadata.mimeType,
-    message: metadata.message,
-    donnees: bytes.slice(fileOffset)
-  };
-}
-
 export default function App() {
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [showHome, setShowHome] = useState(true);
-  const [showRecovery, setShowRecovery] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('chiffrer');
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('profil');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const [sessionUsername, setSessionUsername] = useState('');
-  const [profil, setProfil] = useState<ProfilLocal | null>(null);
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
-  const [profilePhotoNotice, setProfilePhotoNotice] = useState('');
-  const profilePhotoInput = useRef<HTMLInputElement>(null);
-  const [publicCard, setPublicCard] = useState('');
-  const [settings, setSettings] = useState<WorkspaceUserSettings>(DEFAULT_WORKSPACE_SETTINGS);
-
-  const [authMode, setAuthMode] = useState<AuthScreenMode>('login');
-  const [loginUser, setLoginUser] = useState(() => loadRememberedUsername());
-  const [loginPass, setLoginPass] = useState('');
-  const [loginPassConfirm, setLoginPassConfirm] = useState('');
-  const [rememberUser, setRememberUser] = useState(() => Boolean(loadRememberedUsername()));
-  const [loginError, setLoginError] = useState('');
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [hasConfirmedRecoveryCode, setHasConfirmedRecoveryCode] = useState(false);
-  const [recoveryCodeInput, setRecoveryCodeInput] = useState('');
-  const [recoveryError, setRecoveryError] = useState('');
-  const [recoveryNotice, setRecoveryNotice] = useState('');
-  const [isRevokingIdentity, setIsRevokingIdentity] = useState(false);
-
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [contactsLoadedForFingerprint, setContactsLoadedForFingerprint] = useState<string | null>(null);
-
-  const [message, setMessage] = useState('');
-  const [encryptMode, setEncryptMode] = useState<'message' | 'file'>('message');
-  const [selectedRecipient, setSelectedRecipient] = useState('');
-  const [attachedFile, setAttachedFile] = useState<File | null>(null);
-  const [attachedPreviewUrl, setAttachedPreviewUrl] = useState<string>('');
-  const [attachedTextContent, setAttachedTextContent] = useState<string>('');
-  const [cipherOutput, setCipherOutput] = useState('');
-  const [lastEncryptedMeta, setLastEncryptedMeta] = useState<LastDecryptedMeta | null>(null);
-  const [encryptedAttachment, setEncryptedAttachment] = useState<{ name: string; url: string } | null>(null);
-  const [isEncryptedFileEnvelope, setIsEncryptedFileEnvelope] = useState(false);
-  const [showCiphertext, setShowCiphertext] = useState(false);
-  const [cipherArchived, setCipherArchived] = useState(false);
-  const encryptedFileInput = useRef<HTMLInputElement>(null);
-  const [encryptCount, setEncryptCount] = useState(0);
-  const [copied, setCopied] = useState(false);
-
   const [clipboardNote, setClipboardNote] = useState('');
-  const [decryptInput, setDecryptInput] = useState('');
-  const [decryptedText, setDecryptedText] = useState<string | null>(null);
-  const [decryptedCiphertext, setDecryptedCiphertext] = useState('');
-  const [lastDecryptedMeta, setLastDecryptedMeta] = useState<LastDecryptedMeta | null>(null);
-  const [decryptedArchived, setDecryptedArchived] = useState(false);
-  const [decryptedFile, setDecryptedFile] = useState<FichierPrevisualisable | null>(null);
-  const decryptedBlobUrlRef = useRef<string | null>(null);
-  const [isSavingVaultEntry, setIsSavingVaultEntry] = useState(false);
-  const [vaultEntries, setVaultEntries] = useState<VaultEntry[]>([]);
-  const [vaultNotice, setVaultNotice] = useState('');
-  const [isEncryptedFileDragging, setIsEncryptedFileDragging] = useState(false);
-  const [showManualDecryptInput, setShowManualDecryptInput] = useState(false);
-  const [showDecryptedPreviewModal, setShowDecryptedPreviewModal] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [pendingInviteCard, setPendingInviteCard] = useState<string | null>(null);
   const [pendingOpenCipher, setPendingOpenCipher] = useState<string | null>(null);
+  const [pendingOpenFile, setPendingOpenFile] = useState<File | null>(null);
   const [showMyQrModal, setShowMyQrModal] = useState(false);
   const [showScanQrModal, setShowScanQrModal] = useState(false);
+  const [mnemonicPromptMode, setMnemonicPromptMode] = useState<'export_file' | 'upload_remote' | null>(null);
+  const [showRotationModal, setShowRotationModal] = useState(false);
 
-  const previewKind = decryptedFile ? getPreviewKind(decryptedFile) : null;
-  const attachedPreviewKind = attachedFile
-    ? getPreviewKind({ name: attachedFile.name, mimeType: inferMimeType(attachedFile.name, attachedFile.type) })
-    : null;
+  const [cryptoProgress, setCryptoProgress] = useState<{ percent: number; stage: string } | null>(null);
+  const cryptoAbortRef = useRef<AbortController | null>(null);
+  const lockCleanupRef = useRef<() => void>(() => undefined);
+
+  const cancelActiveCryptoOperation = useCallback(() => {
+    if (cryptoAbortRef.current) {
+      cryptoAbortRef.current.abort();
+      cryptoAbortRef.current = null;
+    }
+    setCryptoProgress(null);
+  }, []);
+
+  const startCryptoOperation = useCallback((initialProgress: { percent: number; stage: string }) => {
+    cancelActiveCryptoOperation();
+    const controller = new AbortController();
+    cryptoAbortRef.current = controller;
+    setCryptoProgress(initialProgress);
+    return controller;
+  }, [cancelActiveCryptoOperation]);
+
+  const clearCryptoController = useCallback((controller: AbortController) => {
+    if (cryptoAbortRef.current === controller) {
+      cryptoAbortRef.current = null;
+    }
+  }, []);
+
+  const auth = useAuthSession({
+    onBeforeLock: () => lockCleanupRef.current()
+  });
+
+  const activeDisplayName = auth.settings.displayName.trim() || auth.sessionUsername;
+
+  const vault = useVault({
+    isUnlocked: auth.isUnlocked,
+    profil: auth.profil,
+    activeDisplayName
+  });
+
+  const encryptRef = useRef<{
+    setSelectedRecipient: (id: string) => void;
+    clearCipherResult: () => void;
+  } | null>(null);
+
+  const contactsState = useContacts({
+    isUnlocked: auth.isUnlocked,
+    profil: auth.profil,
+    onContactsMutated: fingerprint => {
+      void vault.refreshStorageDiagnostics(fingerprint);
+    },
+    onContactAdded: savedContact => {
+      encryptRef.current?.setSelectedRecipient(savedContact.id);
+      encryptRef.current?.clearCipherResult();
+    }
+  });
+
   const blockedFingerprintsSet = useMemo(
-    () => new Set(settings.blockedContactFingerprints),
-    [settings.blockedContactFingerprints]
+    () => new Set(auth.settings.blockedContactFingerprints),
+    [auth.settings.blockedContactFingerprints]
   );
-  const unblockedContacts = contacts.filter(contact => !blockedFingerprintsSet.has(contact.empreinte));
-  const activeDisplayName = settings.displayName.trim() || sessionUsername;
-  const inviteUrl = useMemo(() => {
-    if (!publicCard) return '';
-    try {
-      return createInviteUrl(publicCard);
-    } catch {
-      return '';
-    }
-  }, [publicCard]);
 
-  const canNativeShareFile = useMemo(() => {
-    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
-      return false;
-    }
-    try {
-      const sample = new File(['VLK2:'], 'message.vlk', { type: 'text/plain' });
-      return navigator.canShare({ files: [sample] });
-    } catch {
-      return false;
-    }
-  }, []);
+  const unblockedContacts = useMemo(
+    () => contactsState.contacts.filter(contact => !blockedFingerprintsSet.has(contact.empreinte)),
+    [blockedFingerprintsSet, contactsState.contacts]
+  );
 
-  const replaceDecryptedFile = useCallback((next: FichierPrevisualisable | null) => {
-    if (decryptedBlobUrlRef.current && decryptedBlobUrlRef.current !== next?.url) {
-      URL.revokeObjectURL(decryptedBlobUrlRef.current);
-    }
-    decryptedBlobUrlRef.current = next?.url ?? null;
-    setDecryptedFile(next);
-  }, []);
+  const encrypt = useEncryptFlow({
+    profil: auth.profil,
+    activeDisplayName,
+    unblockedContacts,
+    settings: auth.settings,
+    persistToVault: vault.persistToVault,
+    setVaultNotice: vault.setVaultNotice,
+    setIsSavingVaultEntry: vault.setIsSavingVaultEntry,
+    setClipboardNote,
+    onStartCryptoOperation: startCryptoOperation,
+    onUpdateCryptoProgress: setCryptoProgress,
+    onClearCryptoController: clearCryptoController
+  });
 
-  const handleLogout = useCallback(() => {
-    setIsUnlocked(false);
-    setLoginUser(rememberUser ? loadRememberedUsername() : '');
-    setLoginPass('');
-    setLoginPassConfirm('');
-    setAuthMode('login');
-    setContacts([]);
-    setContactsLoadedForFingerprint(null);
-    setSelectedRecipient('');
-    setMessage('');
-    setAttachedFile(null);
-    setAttachedPreviewUrl('');
-    setAttachedTextContent('');
-    setCipherOutput('');
-    setLastEncryptedMeta(null);
-    setEncryptedAttachment(null);
-    setIsEncryptedFileEnvelope(false);
-    setShowCiphertext(false);
-    setCipherArchived(false);
-    setDecryptedText(null);
-    setDecryptedCiphertext('');
-    setLastDecryptedMeta(null);
-    setDecryptedArchived(false);
-    setDecryptInput('');
-    replaceDecryptedFile(null);
-    setShowDecryptedPreviewModal(false);
-    setShowMyQrModal(false);
-    setShowScanQrModal(false);
-    setPendingInviteCard(null);
-    setPendingOpenCipher(null);
-    setVaultEntries([]);
-    setVaultNotice('');
-    setProfilePhoto(null);
-    setProfilePhotoNotice('');
-    setRecoveryCode('');
-    setRecoveryCodeInput('');
-    setHasConfirmedRecoveryCode(false);
-    setProfil(null);
-    setSettings(DEFAULT_WORKSPACE_SETTINGS);
-    setIsSidebarOpen(false);
-    setShowHome(true);
-  }, [rememberUser, replaceDecryptedFile]);
+  useEffect(() => {
+    encryptRef.current = {
+      setSelectedRecipient: encrypt.setSelectedRecipient,
+      clearCipherResult: encrypt.clearCipherResult
+    };
+  }, [encrypt.clearCipherResult, encrypt.setSelectedRecipient]);
 
+  const clearPendingOpenCipher = useCallback(() => setPendingOpenCipher(null), []);
+  const clearPendingOpenFile = useCallback(() => setPendingOpenFile(null), []);
+  const activateDecryptTab = useCallback(() => setActiveTab('dechiffrer'), []);
+
+  const decrypt = useDecryptFlow({
+    isUnlocked: auth.isUnlocked,
+    profil: auth.profil,
+    activeDisplayName,
+    contacts: contactsState.contacts,
+    contactsLoadedForFingerprint: contactsState.contactsLoadedForFingerprint,
+    blockedFingerprintsSet,
+    recoveryCode: auth.recoveryCode,
+    settings: auth.settings,
+    pendingOpenCipher,
+    pendingOpenFile,
+    clearPendingOpenCipher,
+    clearPendingOpenFile,
+    onActivateDecryptTab: activateDecryptTab,
+    persistToVault: vault.persistToVault,
+    setVaultNotice: vault.setVaultNotice,
+    setIsSavingVaultEntry: vault.setIsSavingVaultEntry,
+    setClipboardNote,
+    onStartCryptoOperation: startCryptoOperation,
+    onUpdateCryptoProgress: setCryptoProgress,
+    onClearCryptoController: clearCryptoController
+  });
+
+  const { setShowRecovery, setShowHome } = auth;
+  const { resetContactsState } = contactsState;
+  const { resetVaultState } = vault;
+  const { resetEncryptState } = encrypt;
+  const { resetDecryptState } = decrypt;
+
+  useEffect(() => {
+    lockCleanupRef.current = () => {
+      cancelActiveCryptoOperation();
+      resetContactsState();
+      resetVaultState();
+      resetEncryptState();
+      resetDecryptState();
+      setClipboardNote('');
+      setShowMyQrModal(false);
+      setShowScanQrModal(false);
+      setMnemonicPromptMode(null);
+      setShowRotationModal(false);
+      setPendingInviteCard(null);
+      setPendingOpenCipher(null);
+      setPendingOpenFile(null);
+      setIsSidebarOpen(false);
+    };
+  }, [
+    cancelActiveCryptoOperation,
+    resetContactsState,
+    resetDecryptState,
+    resetEncryptState,
+    resetVaultState
+  ]);
+
+  // Magic-link URL fragment listener (#invite / #open)
   useEffect(() => {
     const consumeHashFragment = () => {
       const parsed = parseMagicFragment(window.location.hash);
@@ -392,11 +243,18 @@ export default function App() {
       }
     };
 
-    consumeHashFragment();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) consumeHashFragment();
+    });
     window.addEventListener('hashchange', consumeHashFragment);
-    return () => window.removeEventListener('hashchange', consumeHashFragment);
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', consumeHashFragment);
+    };
+  }, [setShowHome, setShowRecovery]);
 
+  // PWA File Handling API (.vlk)
   useEffect(() => {
     const queue = (window as Window & { launchQueue?: LaunchQueueConsumerTarget }).launchQueue;
     if (!queue || typeof queue.setConsumer !== 'function') return;
@@ -406,16 +264,19 @@ export default function App() {
       if (!handle) return;
       try {
         const file = await handle.getFile();
-        if (file.size > 15 * 1024 * 1024) {
-          setClipboardNote('Le fichier .vlk dépasse la taille maximale autorisée (15 Mo).');
-          return;
-        }
         if (!file.name.toLowerCase().endsWith('.vlk')) {
           setClipboardNote('Seuls les fichiers chiffrés .vlk peuvent être ouverts dans FASOLOCK.');
           return;
         }
+        const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+        if (isVlk3Binary(head)) {
+          setPendingOpenFile(file);
+          setShowRecovery(false);
+          setShowHome(false);
+          return;
+        }
         const text = (await file.text()).trim();
-        if (!text.startsWith('VLK2:')) {
+        if (!text.startsWith('VLK3:') && !text.startsWith('VLK2:')) {
           setClipboardNote('Ce fichier .vlk ne contient pas une enveloppe FASOLOCK valide.');
           return;
         }
@@ -426,141 +287,18 @@ export default function App() {
         setClipboardNote('Impossible de lire le fichier .vlk ouvert par le système.');
       }
     });
-  }, []);
+  }, [setShowHome, setShowRecovery]);
 
-  useEffect(() => {
-    const identityFingerprint = profil?.empreinte;
-    if (!isUnlocked || !identityFingerprint) {
-      setProfilePhoto(null);
-      setContactsLoadedForFingerprint(null);
-      return;
-    }
-    setSettings(loadWorkspaceSettings(identityFingerprint));
+  const inviteUrl = useMemo(() => {
+    if (!auth.publicCard) return '';
     try {
-      const savedPhoto = localStorage.getItem(`${PROFILE_PHOTO_KEY_PREFIX}${identityFingerprint}`);
-      setProfilePhoto(savedPhoto || null);
+      return createInviteUrl(auth.publicCard);
     } catch {
-      setProfilePhoto(null);
+      return '';
     }
-    let cancelled = false;
-    listVaultEntries(identityFingerprint).then(entries => {
-      if (!cancelled) setVaultEntries(entries);
-    }).catch(error => {
-      if (!cancelled) {
-        setVaultNotice(error instanceof Error
-          ? `Impossible de charger le coffre : ${error.message}`
-          : 'Impossible de charger les archives chiffrées de ce coffre.');
-      }
-    });
-    listStoredContacts(identityFingerprint)
-      .then(storedContacts => {
-        if (!cancelled) {
-          setContacts(storedContacts);
-          setContactsLoadedForFingerprint(identityFingerprint);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setContactsLoadedForFingerprint(identityFingerprint);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [isUnlocked, profil?.empreinte]);
+  }, [auth.publicCard]);
 
-  useEffect(() => {
-    if (!isUnlocked || !settings.autoLockMinutes) return;
-    let timerId: number | undefined;
-    const resetTimer = () => {
-      if (timerId !== undefined) window.clearTimeout(timerId);
-      timerId = window.setTimeout(() => {
-        handleLogout();
-      }, settings.autoLockMinutes * 60 * 1000);
-    };
-    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
-    events.forEach(evt => window.addEventListener(evt, resetTimer, { passive: true }));
-    resetTimer();
-    return () => {
-      if (timerId !== undefined) window.clearTimeout(timerId);
-      events.forEach(evt => window.removeEventListener(evt, resetTimer));
-    };
-  }, [isUnlocked, settings.autoLockMinutes, handleLogout]);
-
-  useEffect(() => {
-    return () => {
-      if (decryptedBlobUrlRef.current) {
-        URL.revokeObjectURL(decryptedBlobUrlRef.current);
-        decryptedBlobUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!attachedFile) {
-      setAttachedPreviewUrl('');
-      setAttachedTextContent('');
-      return;
-    }
-    const kind = getPreviewKind({ name: attachedFile.name, mimeType: inferMimeType(attachedFile.name, attachedFile.type) });
-    let cancelled = false;
-    let objectUrlToRevoke: string | null = null;
-
-    if (kind === 'image') {
-      setAttachedTextContent('');
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (!cancelled && typeof reader.result === 'string') {
-          setAttachedPreviewUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(attachedFile);
-    } else if (kind === 'pdf') {
-      setAttachedTextContent('');
-      objectUrlToRevoke = URL.createObjectURL(attachedFile);
-      setAttachedPreviewUrl(objectUrlToRevoke);
-    } else if (kind === 'text') {
-      setAttachedPreviewUrl('');
-      attachedFile.text().then(txt => {
-        if (!cancelled) setAttachedTextContent(txt);
-      }).catch(() => {
-        if (!cancelled) setAttachedTextContent('');
-      });
-    } else {
-      setAttachedPreviewUrl('');
-      setAttachedTextContent('');
-    }
-
-    return () => {
-      cancelled = true;
-      if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
-    };
-  }, [attachedFile]);
-
-  useEffect(() => {
-    if (!showDecryptedPreviewModal) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowDecryptedPreviewModal(false);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [showDecryptedPreviewModal]);
-
-  useEffect(() => {
-    return () => {
-      if (encryptedAttachment) URL.revokeObjectURL(encryptedAttachment.url);
-    };
-  }, [encryptedAttachment]);
-
-  const handleUpdateSettings = (patch: Partial<WorkspaceUserSettings>) => {
-    setSettings(previous => {
-      const next = { ...previous, ...patch };
-      if (profil?.empreinte) {
-        saveWorkspaceSettings(profil.empreinte, next);
-      }
-      return next;
-    });
-  };
-
-  const copyToClipboard = async (txt: string) => {
+  const copyToClipboard = useCallback(async (txt: string) => {
     try {
       await navigator.clipboard.writeText(txt);
       setCopied(true);
@@ -568,618 +306,28 @@ export default function App() {
     } catch {
       setClipboardNote('Impossible de copier dans le presse-papiers.');
     }
-  };
+  }, []);
 
-  const handleProfilePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.currentTarget.files?.[0];
-    e.currentTarget.value = '';
-    if (!file || !profil) return;
-    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
-      setProfilePhotoNotice('Veuillez choisir un fichier image (PNG, JPG, WEBP).');
-      return;
-    }
-    try {
-      const dataUrl = await resizeProfilePhoto(file);
-      localStorage.setItem(`${PROFILE_PHOTO_KEY_PREFIX}${profil.empreinte}`, dataUrl);
-      setProfilePhoto(dataUrl);
-      setProfilePhotoNotice('Photo de profil mise à jour.');
-    } catch (error) {
-      setProfilePhotoNotice(error instanceof Error ? error.message : 'Impossible de mettre à jour la photo.');
-    }
-  };
-
-  const handleRemoveProfilePhoto = () => {
-    if (!profil) return;
-    try {
-      localStorage.removeItem(`${PROFILE_PHOTO_KEY_PREFIX}${profil.empreinte}`);
-    } catch {
-      // ignore storage errors
-    }
-    setProfilePhoto(null);
-    setProfilePhotoNotice('Photo de profil supprimée.');
-  };
-
-  const clearCipherResult = () => {
-    setCipherOutput('');
-    setLastEncryptedMeta(null);
-    setEncryptedAttachment(null);
-    setIsEncryptedFileEnvelope(false);
-    setShowCiphertext(false);
-    setCipherArchived(false);
-  };
-
-  const partagerWhatsApp = (texte: string) => {
+  const partagerWhatsApp = useCallback((texte: string) => {
     window.open(`https://wa.me/?text=${encodeURIComponent(texte)}`, '_blank', 'noopener,noreferrer');
-  };
+  }, []);
 
-  const partagerGmail = (texte: string, sujet: string) => {
+  const partagerGmail = useCallback((texte: string, sujet: string) => {
     const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const username = loginUser.trim();
-    if (!username || !loginPass.trim()) {
-      setLoginError('Veuillez renseigner votre nom d’utilisateur et votre phrase secrète.');
-      return;
-    }
-    if (authMode === 'register') {
-      if (loginPass !== loginPassConfirm) {
-        setLoginError('Les deux phrases secrètes ne correspondent pas.');
-        return;
-      }
-      const exists = await verifierIdentiteLocaleExiste(username);
-      if (exists) {
-        setLoginError('Ce nom d’utilisateur existe déjà sur cet appareil. Passez en mode connexion.');
-        return;
-      }
-    }
-    let createdEmpreinteOnRegister: string | null = null;
-    try {
-      const loaded = await chargerOuCreerIdentite(username, loginPass);
-      const identity = loaded.profil;
-      if (authMode === 'register') {
-        createdEmpreinteOnRegister = identity.empreinte;
-      }
-      await enregistrerIdentite(identity);
-      createdEmpreinteOnRegister = null;
-      try {
-        if (rememberUser) {
-          localStorage.setItem(REMEMBERED_USER_KEY, username);
-        } else {
-          localStorage.removeItem(REMEMBERED_USER_KEY);
-        }
-      } catch {
-        // ignore storage errors
-      }
-      setProfil(identity);
-      setPublicCard(await creerCarteContact(identity));
-      setSessionUsername(username);
-      setLoginPass('');
-      setLoginPassConfirm('');
-      setAuthMode('login');
-      setRecoveryCode(loaded.codeRecuperation ?? '');
-      setHasConfirmedRecoveryCode(!loaded.codeRecuperation);
-      setRecoveryError('');
-      setVaultNotice('');
-      setRecoveryNotice('');
-      setProfilePhotoNotice('');
-      setIsUnlocked(true);
-      setShowHome(false);
-      setLoginError('');
-    } catch (error) {
-      if (createdEmpreinteOnRegister) {
-        await supprimerIdentiteLocaleParEmpreinte(createdEmpreinteOnRegister).catch(() => undefined);
-      }
-      setLoginError(error instanceof Error ? error.message : 'Impossible de déverrouiller votre identité.');
-    }
-  };
-
-  const handleConfirmRecoveryCode = async () => {
-    if (!sessionUsername || !hasConfirmedRecoveryCode) return;
-    try {
-      await confirmerSauvegardeCodeRecuperation(sessionUsername);
-      setRecoveryCode('');
-    } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible de confirmer la sauvegarde du code.');
-    }
-  };
-
-  const handleShowRecoveryCode = async () => {
-    if (!profil) return;
-    try {
-      setRecoveryCode(await creerCodeRecuperation(profil));
-      setHasConfirmedRecoveryCode(false);
-      setRecoveryError('');
-    } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible d’afficher le code de récupération.');
-    }
-  };
-
-  const handleRevokeIdentity = async () => {
-    setIsRevokingIdentity(true);
-    setRecoveryError('');
-    try {
-      const empreinte = await revoquerIdentite(recoveryCodeInput);
-      await supprimerIdentiteLocaleParEmpreinte(empreinte);
-      setRecoveryCodeInput('');
-      setRecoveryNotice('Clé révoquée et copie locale supprimée. Créez une nouvelle identité pour reprendre les échanges. Les anciens messages chiffrés pour cette clé ne pourront pas être récupérés.');
-      setShowRecovery(false);
-      setLoginUser('');
-      setLoginPass('');
-      setLoginError('');
-    } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible de révoquer cette identité.');
-    } finally {
-      setIsRevokingIdentity(false);
-    }
-  };
-
-  const openSecureSpace = () => {
-    setShowRecovery(false);
-    setShowHome(false);
-  };
-
-  const openRecoverySpace = () => {
-    setRecoveryError('');
-    setRecoveryCodeInput('');
-    setShowRecovery(true);
-    setShowHome(false);
-  };
-
-  const persistToVault = useCallback(async (
-    ciphertextValue: string,
-    meta: LastDecryptedMeta,
-    direction: 'received' | 'sent'
-  ): Promise<boolean> => {
-    if (!profil) return false;
-    const { entry, created } = await saveVaultEntry(profil.empreinte, ciphertextValue, {
-      direction,
-      contactName: meta.contactName,
-      contactFingerprint: meta.contactFingerprint,
-      category: meta.category,
-      fileName: meta.fileName,
-      mimeType: meta.mimeType,
-      sizeBytes: meta.sizeBytes
-    });
-    if (created) {
-      setVaultEntries(current => [entry, ...current]);
-    }
-    return created;
-  }, [profil]);
-
-  const performEncrypt = async (): Promise<{
-    cipher: string;
-    attachmentName: string;
-    isFile: boolean;
-  } | null> => {
-    if (!message.trim() && !attachedFile) return null;
-    const recipient = unblockedContacts.find(contact => contact.id === selectedRecipient);
-    if (!recipient || !profil) {
-      setClipboardNote('Sélectionnez un contact actif dans l’étape 01.');
-      return null;
-    }
-    try {
-      await verifierIdentiteActive(recipient);
-      const currentFile = attachedFile;
-      const routeIdentites = {
-        emetteurEmpreinte: profil.empreinte,
-        recepteurEmpreinte: recipient.empreinte,
-        emetteurNom: activeDisplayName,
-        recepteurNom: recipient.name
-      };
-      const cipher = currentFile
-        ? await chiffrerDonnees(
-          await emballerFichier(currentFile, message),
-          recipient.clePubChiffrement,
-          profil.clePriveeSignature,
-          routeIdentites
-        )
-        : await chiffrerMessage(
-          message,
-          recipient.clePubChiffrement,
-          profil.clePriveeSignature,
-          routeIdentites
-        );
-
-      const meta: LastDecryptedMeta = currentFile
-        ? {
-            contactName: recipient.name,
-            contactFingerprint: recipient.empreinte,
-            category: getVaultCategoryFromFile(currentFile.name, currentFile.type),
-            fileName: currentFile.name,
-            mimeType: inferMimeType(currentFile.name, currentFile.type),
-            sizeBytes: currentFile.size
-          }
-        : {
-            contactName: recipient.name,
-            contactFingerprint: recipient.empreinte,
-            category: 'message'
-          };
-
-      const attachmentName = currentFile
-        ? currentFile.name
-        : `enveloppe-fasolock-${encryptCount + 1}`;
-
-      setCipherOutput(cipher);
-      setLastEncryptedMeta(meta);
-      setIsEncryptedFileEnvelope(Boolean(currentFile));
-      setMessage('');
-      setAttachedFile(null);
-      setAttachedPreviewUrl('');
-      if (encryptedFileInput.current) encryptedFileInput.current.value = '';
-      setEncryptedAttachment({
-        name: attachmentName,
-        url: URL.createObjectURL(new Blob([cipher], { type: 'text/plain' }))
-      });
-      setEncryptCount(c => c + 1);
-      setShowCiphertext(settings.revealCipherByDefault);
-      setClipboardNote('');
-
-      if (settings.autoArchiveOnEncrypt) {
-        const created = await persistToVault(cipher, meta, 'sent');
-        setCipherArchived(true);
-        if (created && settings.securityNotifications) {
-          setVaultNotice(`Enveloppe pour ${recipient.name} archivée automatiquement dans votre coffre.`);
-        }
-      } else {
-        setCipherArchived(false);
-      }
-
-      return { cipher, attachmentName, isFile: Boolean(currentFile) };
-    } catch (error) {
-      setClipboardNote(error instanceof Error ? error.message : 'Erreur cryptographique.');
-      return null;
-    }
-  };
-
-  const shareEncryptedResult = async (
-    cipher: string,
-    attachmentName: string,
-    isFile: boolean
-  ) => {
-    const oneClickUrl = !isFile ? createOpenMessageUrl(cipher) : null;
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        if (oneClickUrl && !isFile) {
-          await navigator.share({
-            title: 'Message chiffré FASOLOCK',
-            text: 'Ouvrez ce lien sécurisé sur votre appareil pour déchiffrer le message :',
-            url: oneClickUrl
-          });
-          return;
-        }
-        const vlkFile = new File([cipher], `${attachmentName}.vlk`, { type: 'text/plain' });
-        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [vlkFile] })) {
-          await navigator.share({
-            title: 'Enveloppe chiffrée FASOLOCK',
-            files: [vlkFile]
-          });
-          return;
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-  };
-
-  const handleNativeShareEncryptedFile = async () => {
-    if (!cipherOutput || !encryptedAttachment) return;
-    await shareEncryptedResult(cipherOutput, encryptedAttachment.name, isEncryptedFileEnvelope);
-  };
-
-  const handleSaveEncryptedToVault = async () => {
-    if (!cipherOutput || !lastEncryptedMeta || cipherArchived) return;
-    setIsSavingVaultEntry(true);
-    try {
-      await persistToVault(cipherOutput, lastEncryptedMeta, 'sent');
-      setCipherArchived(true);
-      setVaultNotice('Enveloppe envoyée enregistrée dans votre coffre.');
-    } catch (error) {
-      setVaultNotice(error instanceof Error ? error.message : 'Impossible d’enregistrer cette enveloppe.');
-    } finally {
-      setIsSavingVaultEntry(false);
-    }
-  };
-
-  const setDecryptionSource = useCallback((text: string, note: string) => {
-    setDecryptInput(text);
-    setDecryptedText(null);
-    setDecryptedCiphertext('');
-    setLastDecryptedMeta(null);
-    setDecryptedArchived(false);
-    replaceDecryptedFile(null);
-    setShowDecryptedPreviewModal(false);
-    setClipboardNote(note);
-  }, [replaceDecryptedFile]);
-
-  const executeDecryptPayload = useCallback(async (rawPayload: string) => {
-    const encryptedPayload = rawPayload.trim();
-    if (!encryptedPayload) {
-      setClipboardNote('Déposez un fichier .vlk ou collez le message sécurisé reçu.');
-      return;
-    }
-    if (!encryptedPayload.startsWith('VLK2:')) {
-      setClipboardNote('Ce contenu ne correspond pas à une enveloppe FASOLOCK valide. Importez le fichier .vlk reçu.');
-      return;
-    }
-    if (!profil) {
-      setClipboardNote('Déverrouillez votre identité pour ouvrir ce contenu.');
-      return;
-    }
-
-    setShowDecryptedPreviewModal(false);
-    try {
-      const { contact: sender, donnees: plain, identitesAuthentifiees } = await identifierEtDechiffrerDonnees(
-        encryptedPayload,
-        profil.clePubChiffrement,
-        profil.clePriveeChiffrement,
-        contacts,
-        blockedFingerprintsSet,
-        verifierIdentiteActive,
-        profil.empreinte
-      );
-
-      const fichier = extraireFichier(plain);
-      setDecryptedCiphertext(encryptedPayload);
-      setDecryptInput('');
-
-      let meta: LastDecryptedMeta;
-      if (fichier) {
-        const resolvedMime = inferMimeType(fichier.name, fichier.mimeType);
-        const fileBuffer = new ArrayBuffer(fichier.donnees.byteLength);
-        new Uint8Array(fileBuffer).set(fichier.donnees);
-        const blobUrl = URL.createObjectURL(new Blob([fileBuffer], { type: resolvedMime }));
-        const dataUrl = await bytesToDataUrl(fichier.donnees, resolvedMime);
-        const kind = getPreviewKind({ name: fichier.name, mimeType: resolvedMime });
-        const textContent = kind === 'text' ? new TextDecoder().decode(fichier.donnees) : undefined;
-        replaceDecryptedFile({
-          name: fichier.name,
-          mimeType: resolvedMime,
-          sizeBytes: fichier.donnees.byteLength,
-          url: blobUrl,
-          dataUrl,
-          textContent
-        });
-        setDecryptedText(fichier.message || `Fichier déchiffré : ${fichier.name}`);
-
-        meta = {
-          contactName: sender.name,
-          contactFingerprint: sender.empreinte,
-          contactSas: sender.sasCode,
-          recipientName: activeDisplayName,
-          recipientFingerprint: profil.empreinte,
-          recipientSas: profil.sasCode,
-          routeBoundInSignature: identitesAuthentifiees.lieeDansSignature,
-          category: getVaultCategoryFromFile(fichier.name, resolvedMime),
-          fileName: fichier.name,
-          mimeType: resolvedMime,
-          sizeBytes: fichier.donnees.byteLength
-        };
-      } else {
-        replaceDecryptedFile(null);
-        setDecryptedText(new TextDecoder().decode(plain));
-        meta = {
-          contactName: sender.name,
-          contactFingerprint: sender.empreinte,
-          contactSas: sender.sasCode,
-          recipientName: activeDisplayName,
-          recipientFingerprint: profil.empreinte,
-          recipientSas: profil.sasCode,
-          routeBoundInSignature: identitesAuthentifiees.lieeDansSignature,
-          category: 'message'
-        };
-      }
-
-      setLastDecryptedMeta(meta);
-
-      if (settings.autoArchiveOnDecrypt) {
-        const created = await persistToVault(encryptedPayload, meta, 'received');
-        setDecryptedArchived(true);
-        setClipboardNote(
-          created && settings.securityNotifications
-            ? `Émetteur (${sender.name}) et récepteur authentifiés. Contenu archivé dans le coffre.`
-            : ''
-        );
-      } else {
-        setDecryptedArchived(false);
-        setClipboardNote('');
-      }
-    } catch (error) {
-      replaceDecryptedFile(null);
-      setDecryptedText(null);
-      setDecryptedCiphertext('');
-      setLastDecryptedMeta(null);
-      setDecryptedArchived(false);
-      setClipboardNote(error instanceof Error ? error.message : 'Échec du déchiffrement.');
-    }
-  }, [
-    activeDisplayName,
-    blockedFingerprintsSet,
-    contacts,
-    persistToVault,
-    profil,
-    replaceDecryptedFile,
-    settings.autoArchiveOnDecrypt,
-    settings.securityNotifications
-  ]);
-
-  useEffect(() => {
-    if (
-      !isUnlocked ||
-      !profil ||
-      recoveryCode ||
-      !pendingOpenCipher ||
-      contactsLoadedForFingerprint !== profil.empreinte
-    ) {
-      return;
-    }
-    const cipherToOpen = pendingOpenCipher;
-    setPendingOpenCipher(null);
-    setActiveTab('dechiffrer');
-    setDecryptionSource(cipherToOpen, 'Vérification de la signature et déchiffrement automatique…');
-    void executeDecryptPayload(cipherToOpen);
-  }, [
-    contactsLoadedForFingerprint,
-    executeDecryptPayload,
-    isUnlocked,
-    pendingOpenCipher,
-    profil,
-    recoveryCode,
-    setDecryptionSource
-  ]);
-
-  const handlePasteClipboard = async () => {
-    try {
-      const raw = (await navigator.clipboard.readText()).trim();
-      if (!raw) {
-        setClipboardNote('Presse-papiers vide.');
-        return;
-      }
-      let payload = raw;
-      if (raw.startsWith('http://') || raw.startsWith('https://')) {
-        try {
-          const parsedUrl = new URL(raw);
-          const magic = parseMagicFragment(parsedUrl.hash);
-          if (magic?.kind === 'open') {
-            payload = magic.cipherText;
-          }
-        } catch {
-          // keep raw payload
-        }
-      }
-      setDecryptionSource(payload, 'Contenu collé. Identification de l’expéditeur…');
-      if (payload.startsWith('VLK2:')) {
-        await executeDecryptPayload(payload);
-      }
-    } catch {
-      setClipboardNote('Impossible de lire le presse-papiers. Collez le message dans le champ ci-dessous.');
-    }
-  };
-
-  const handleEncryptedFile = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      setClipboardNote('Ce fichier dépasse la taille maximale autorisée (15 Mo).');
-      return;
-    }
-    setDecryptionSource('', '');
-    try {
-      const text = (await file.text()).trim();
-      if (!text.startsWith('VLK2:')) {
-        setClipboardNote('Ce fichier ne contient pas le chiffrement VERROU attendu. Sélectionnez le fichier .vlk reçu.');
-        return;
-      }
-      setDecryptionSource(text, 'Fichier .vlk chargé. Déchiffrement automatique en cours…');
-      await executeDecryptPayload(text);
-    } catch {
-      setClipboardNote('Impossible de lire le fichier chiffré.');
-    }
-  };
-
-  const handleEncryptedFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.currentTarget;
-    await handleEncryptedFile(input.files?.[0]);
-    input.value = '';
-  };
-
-  const handleDecrypt = async () => {
-    await executeDecryptPayload(decryptInput);
-  };
-
-  const handleSaveToVault = async () => {
-    if (!decryptedCiphertext || !lastDecryptedMeta || !profil) return;
-    setIsSavingVaultEntry(true);
-    try {
-      await persistToVault(decryptedCiphertext, lastDecryptedMeta, 'received');
-      setDecryptedArchived(true);
-      setVaultNotice('Archive enregistrée dans votre coffre.');
-      setClipboardNote('Archive enregistrée dans votre coffre.');
-    } catch (error) {
-      setVaultNotice(error instanceof Error ? error.message : 'Impossible d’enregistrer cette archive chiffrée.');
-    } finally {
-      setIsSavingVaultEntry(false);
-    }
-  };
-
-  const handleOpenVaultEntry = (entry: VaultEntry) => {
-    setActiveTab('dechiffrer');
-    setDecryptionSource(entry.ciphertext, 'Archive du coffre chargée. Ouverture et vérification…');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    void executeDecryptPayload(entry.ciphertext);
-  };
-
-  const handleDeleteVaultEntry = async (id: string) => {
-    if (!profil) return;
-    try {
-      await deleteVaultEntry(profil.empreinte, id);
-      setVaultEntries(current => current.filter(entry => entry.id !== id));
-      setVaultNotice('Archive supprimée du coffre.');
-    } catch (error) {
-      setVaultNotice(error instanceof Error ? error.message : 'Impossible de supprimer cette archive du coffre.');
-    }
-  };
-
-  const handleExportVault = () => {
-    if (vaultEntries.length === 0) {
-      setVaultNotice('Aucune archive chiffrée à exporter pour le moment.');
-      return;
-    }
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      owner: activeDisplayName,
-      total: vaultEntries.length,
-      entries: vaultEntries
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `coffre-fasolock-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setVaultNotice('Sauvegarde locale (.json) de vos enveloppes chiffrées téléchargée.');
-  };
-
-  const handleAddContact = async (name: string, cardText: string) => {
-    if (!profil) {
-      throw new Error('Déverrouillez votre session avant d’ajouter un contact.');
-    }
-    const carte = await lireCarteContact(cardText.trim());
-    await verifierIdentiteActive(carte);
-    const contact: Contact = {
-      id: `${Date.now()}-${carte.empreinte.slice(0, 8)}`,
-      name: name.trim() || carte.prenom,
-      clePubChiffrement: carte.clePubChiffrement,
-      clePubSignature: carte.clePubSignature,
-      empreinte: carte.empreinte,
-      sasCode: carte.sasCode
-    };
-    await saveStoredContact(profil.empreinte, contact);
-    setContacts(current => [
-      contact,
-      ...current.filter(existing => existing.empreinte !== contact.empreinte)
-    ]);
-    setSelectedRecipient(contact.id);
-    clearCipherResult();
-  };
+  }, []);
 
   /* ---- ÉCRAN ACCUEIL / CONNEXION ---- */
-  if (showHome) {
+  if (auth.showHome) {
     return (
       <>
-        <HomePage onOpenLogin={openSecureSpace} onOpenRecovery={openRecoverySpace} />
+        <HomePage onOpenLogin={auth.openSecureSpace} onOpenRecovery={auth.openRecoverySpace} />
         <OfflineIndicator />
       </>
     );
   }
 
-  if (!isUnlocked) {
+  if (!auth.isUnlocked) {
     const pendingNotice = pendingInviteCard
       ? 'Invitation contact reçue : déverrouillez votre espace pour vérifier le code SAS et confirmer l’ajout.'
       : pendingOpenCipher
@@ -1189,64 +337,59 @@ export default function App() {
     return (
       <>
         <AuthSplitScreen
-          showRecovery={showRecovery}
-          authMode={authMode}
+          showRecovery={auth.showRecovery}
+          authMode={auth.authMode}
           onAuthModeChange={mode => {
-            setAuthMode(mode);
-            setLoginError('');
-            setLoginPassConfirm('');
+            auth.setAuthMode(mode);
+            auth.setLoginError('');
+            auth.setLoginPassConfirm('');
           }}
-          loginUser={loginUser}
-          onLoginUserChange={setLoginUser}
-          loginPass={loginPass}
-          onLoginPassChange={setLoginPass}
-          loginPassConfirm={loginPassConfirm}
-          onLoginPassConfirmChange={setLoginPassConfirm}
-          rememberUser={rememberUser}
-          onRememberUserChange={checked => {
-            setRememberUser(checked);
-            if (!checked) {
-              try {
-                localStorage.removeItem(REMEMBERED_USER_KEY);
-              } catch {
-                // ignore storage errors
-              }
-            }
-          }}
-          loginError={loginError}
+          loginUser={auth.loginUser}
+          onLoginUserChange={auth.setLoginUser}
+          loginPass={auth.loginPass}
+          onLoginPassChange={auth.setLoginPass}
+          loginPassConfirm={auth.loginPassConfirm}
+          onLoginPassConfirmChange={auth.setLoginPassConfirm}
+          rememberUser={auth.rememberUser}
+          onRememberUserChange={auth.handleRememberUserChange}
+          loginError={auth.loginError}
           pendingNotice={pendingNotice}
-          recoveryNotice={recoveryNotice}
-          recoveryCodeInput={recoveryCodeInput}
-          onRecoveryCodeInputChange={setRecoveryCodeInput}
-          recoveryError={recoveryError}
-          isRevokingIdentity={isRevokingIdentity}
-          onSubmitLogin={handleLogin}
-          onOpenRecovery={openRecoverySpace}
+          recoveryNotice={auth.recoveryNotice}
+          recoveryCodeInput={auth.recoveryCodeInput}
+          onRecoveryCodeInputChange={auth.setRecoveryCodeInput}
+          recoveryError={auth.recoveryError}
+          isRevokingIdentity={auth.isRevokingIdentity}
+          onSubmitLogin={auth.handleLogin}
+          onOpenRecovery={auth.openRecoverySpace}
           onCloseRecovery={() => {
-            setShowRecovery(false);
-            setRecoveryCodeInput('');
-            setRecoveryError('');
+            auth.setShowRecovery(false);
+            auth.setRecoveryCodeInput('');
+            auth.setRecoveryError('');
           }}
-          onRevokeIdentity={handleRevokeIdentity}
+          onRevokeIdentity={auth.handleRevokeIdentity}
           onBackHome={() => {
-            setShowRecovery(false);
-            setRecoveryCodeInput('');
-            setRecoveryError('');
-            setShowHome(true);
+            auth.setShowRecovery(false);
+            auth.setRecoveryCodeInput('');
+            auth.setRecoveryError('');
+            auth.setShowHome(true);
           }}
+          isRestoringBackup={auth.isRestoringBackup}
+          restoreProgress={auth.restoreProgress}
+          onRestoreBackup={auth.handleRestoreFromBackup}
         />
         <OfflineIndicator />
       </>
     );
   }
 
-  const selectedRecipientContact = unblockedContacts.find(c => c.id === selectedRecipient);
+  const selectedRecipientContact = encrypt.selectedRecipientContact;
+  const needsOutOfBandVerify = Boolean(selectedRecipientContact && !encrypt.isRecipientVerified);
 
   /* ---- ÉCRAN PRINCIPAL (CONNECTÉ) ---- */
   return (
     <div className="verrou-app">
       <main className="ws-main">
-        {recoveryCode && (
+        {auth.recoveryCode && (
           <div className="recovery-overlay">
             <section className="recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="recovery-dialog-title">
               <header className="recovery-dialog-hero">
@@ -1272,13 +415,13 @@ export default function App() {
                     <button
                       type="button"
                       className={`recovery-copy-btn${copied ? ' is-copied' : ''}`}
-                      onClick={() => void copyToClipboard(recoveryCode)}
+                      onClick={() => void copyToClipboard(auth.recoveryCode)}
                     >
                       {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                       <span>{copied ? 'Copié !' : 'Copier'}</span>
                     </button>
                   </div>
-                  <code className="recovery-code-value">{recoveryCode}</code>
+                  <code className="recovery-code-value">{auth.recoveryCode}</code>
                 </div>
 
                 <div className="recovery-offline-banner">
@@ -1288,22 +431,22 @@ export default function App() {
                   </p>
                 </div>
 
-                <label className={`recovery-confirm-label${hasConfirmedRecoveryCode ? ' is-checked' : ''}`}>
+                <label className={`recovery-confirm-label${auth.hasConfirmedRecoveryCode ? ' is-checked' : ''}`}>
                   <input
                     type="checkbox"
-                    checked={hasConfirmedRecoveryCode}
-                    onChange={event => setHasConfirmedRecoveryCode(event.target.checked)}
+                    checked={auth.hasConfirmedRecoveryCode}
+                    onChange={event => auth.setHasConfirmedRecoveryCode(event.target.checked)}
                   />
                   <span>J’ai enregistré cette clé hors ligne et je comprends qu’elle sert uniquement à la révocation.</span>
                 </label>
 
-                {recoveryError && <p className="recovery-error" role="alert">{recoveryError}</p>}
+                {auth.recoveryError && <p className="recovery-error" role="alert">{auth.recoveryError}</p>}
 
                 <button
                   type="button"
                   className="recovery-submit-btn"
-                  disabled={!hasConfirmedRecoveryCode}
-                  onClick={handleConfirmRecoveryCode}
+                  disabled={!auth.hasConfirmedRecoveryCode}
+                  onClick={auth.handleConfirmRecoveryCode}
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>Continuer vers mon espace</span>
@@ -1317,12 +460,12 @@ export default function App() {
         <WorkspaceTabShell
           tab={activeTab}
           displayName={activeDisplayName}
-          profilePhoto={profilePhoto}
+          profilePhoto={auth.profilePhoto}
           headerMeta={
             activeTab === 'chiffrer'
-              ? (encryptCount > 0 ? `${encryptCount} enveloppe(s) scellée(s)` : 'Signature numérique active')
+              ? (encrypt.encryptCount > 0 ? `${encrypt.encryptCount} enveloppe(s) scellée(s)` : 'Signature numérique active')
               : activeTab === 'dechiffrer'
-                ? (decryptedText ? 'Émetteur & récepteur vérifiés' : undefined)
+                ? (decrypt.decryptedText ? 'Émetteur & récepteur vérifiés' : undefined)
                 : activeTab === 'contacts'
                   ? `${unblockedContacts.length} ${unblockedContacts.length > 1 ? 'contacts' : 'contact'}`
                   : activeTab === 'parametres'
@@ -1333,7 +476,7 @@ export default function App() {
           }
           headerAction={
             activeTab === 'coffre' ? (
-              <button type="button" className="ws-export-btn" onClick={handleExportVault}>
+              <button type="button" className="ws-export-btn" onClick={vault.handleExportVault}>
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Exporter</span>
               </button>
@@ -1347,8 +490,46 @@ export default function App() {
             setSettingsSection('profil');
             setActiveTab('parametres');
           }}
-          onLogout={handleLogout}
+          onLogout={auth.handleLogout}
         >
+          {auth.selfRegistryAlert && (
+            <div className="fl-self-registry-banner" role="alert">
+              <div className="fl-self-registry-copy">
+                <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+                <span>{auth.selfRegistryAlert}</span>
+              </div>
+              <button
+                type="button"
+                className="fl-stream-cancel-btn"
+                onClick={auth.handleLogout}
+              >
+                Verrouiller immédiatement
+              </button>
+            </div>
+          )}
+
+          {auth.anchorAlert && (
+            <div className="fl-self-registry-banner fl-anchor-alert-banner" role="alert">
+              <div className="fl-self-registry-copy">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+                <span>{auth.anchorAlert}</span>
+              </div>
+              <button
+                type="button"
+                className="fl-stream-cancel-btn"
+                onClick={auth.handleLogout}
+              >
+                Verrouiller immédiatement
+              </button>
+            </div>
+          )}
+
+          {contactsState.contactsLoadError && activeTab !== 'contacts' && (
+            <p className="auth-error" role="alert">
+              {contactsState.contactsLoadError}
+            </p>
+          )}
+
           {/* ONGLET CHIFFRER */}
           {activeTab === 'chiffrer' && (
             <div className="ws-tab-grid ws-tab-grid--encrypt">
@@ -1364,14 +545,14 @@ export default function App() {
                       {unblockedContacts.length > 0 && (
                         <div className="fl-quick-recipients" role="group" aria-label="Sélection rapide du destinataire">
                           {unblockedContacts.slice(0, 5).map(contact => {
-                            const isActive = selectedRecipient === contact.id;
+                            const isActive = encrypt.selectedRecipient === contact.id;
                             return (
                               <button
                                 key={contact.id}
                                 type="button"
                                 onClick={() => {
-                                  setSelectedRecipient(contact.id);
-                                  clearCipherResult();
+                                  encrypt.setSelectedRecipient(contact.id);
+                                  encrypt.clearCipherResult();
                                 }}
                                 className={`fl-quick-chip${isActive ? ' is-selected' : ''}`}
                               >
@@ -1389,8 +570,11 @@ export default function App() {
                         <User className="w-4 h-4 ws-select-icon" aria-hidden="true" />
                         <select
                           id="encrypt-recipient-select"
-                          value={selectedRecipient}
-                          onChange={e => { setSelectedRecipient(e.target.value); clearCipherResult(); }}
+                          value={encrypt.selectedRecipient}
+                          onChange={e => {
+                            encrypt.setSelectedRecipient(e.target.value);
+                            encrypt.clearCipherResult();
+                          }}
                           className="cyber-select"
                         >
                           <option value="">Sélectionnez un destinataire</option>
@@ -1407,16 +591,45 @@ export default function App() {
                         </p>
                       )}
 
+                      {needsOutOfBandVerify && selectedRecipientContact && (
+                        <div className="fl-oob-warning-box" role="alert">
+                          <div className="fl-oob-warning-head">
+                            <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                            <span>Vérification hors-bande requise avant le premier envoi à {selectedRecipientContact.name}</span>
+                          </div>
+                          <p>
+                            Comparez ce code SAS de sécurité par téléphone ou en personne avec votre correspondant avant de lui chiffrer des données :
+                          </p>
+                          <code className="fl-oob-sas-code">{selectedRecipientContact.sasCode}</code>
+                          <div className="fl-oob-actions">
+                            <button
+                              type="button"
+                              className="secondary-action-button"
+                              onClick={() => void contactsState.handleToggleContactVerified(selectedRecipientContact.id, true)}
+                            >
+                              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                              <span>Confirmer le code SAS hors-bande</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary-action-button"
+                              onClick={() => setActiveTab('contacts')}
+                            >
+                              <span>Voir dans Contacts</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       <div className="fl-type-selector-grid" role="group" aria-label="Type de contenu à chiffrer">
                         <button
                           type="button"
                           onClick={() => {
-                            setEncryptMode('message');
-                            setAttachedFile(null);
-                            if (encryptedFileInput.current) encryptedFileInput.current.value = '';
-                            clearCipherResult();
+                            encrypt.setEncryptMode('message');
+                            encrypt.clearAttachedFile();
+                            encrypt.clearCipherResult();
                           }}
-                          className={`fl-type-card${encryptMode === 'message' ? ' is-active' : ''}`}
+                          className={`fl-type-card${encrypt.encryptMode === 'message' ? ' is-active' : ''}`}
                         >
                           <span className="fl-type-card-icon" aria-hidden="true">
                             <MessageSquare className="w-5 h-5" />
@@ -1428,10 +641,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            setEncryptMode('file');
-                            clearCipherResult();
+                            encrypt.setEncryptMode('file');
+                            encrypt.clearCipherResult();
                           }}
-                          className={`fl-type-card${encryptMode === 'file' ? ' is-active' : ''}`}
+                          className={`fl-type-card${encrypt.encryptMode === 'file' ? ' is-active' : ''}`}
                         >
                           <span className="fl-type-card-icon" aria-hidden="true">
                             <FileText className="w-5 h-5" />
@@ -1446,14 +659,13 @@ export default function App() {
                       <div className="ws-section-header">
                         <span className="ws-step-badge">2</span>
                         <label htmlFor="encrypt-message-input">Votre contenu</label>
-                        {attachedFile && (
+                        {encrypt.attachedFile && (
                           <button
                             type="button"
                             className="ws-inline-btn"
                             onClick={() => {
-                              setAttachedFile(null);
-                              clearCipherResult();
-                              if (encryptedFileInput.current) encryptedFileInput.current.value = '';
+                              encrypt.clearAttachedFile();
+                              encrypt.clearCipherResult();
                             }}
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1462,17 +674,17 @@ export default function App() {
                         )}
                       </div>
 
-                      {encryptMode === 'file' && (
-                        <label className={`ws-dropzone-centered is-compact${attachedFile ? ' has-file' : ''}`}>
+                      {encrypt.encryptMode === 'file' && (
+                        <label className={`ws-dropzone-centered is-compact${encrypt.attachedFile ? ' has-file' : ''}`}>
                           <span className="ws-dropzone-centered-icon" aria-hidden="true">
                             <UploadCloud className="w-6 h-6" />
                           </span>
                           <strong>
-                            {attachedFile
-                              ? `${attachedFile.name} (${formatFileSize(attachedFile.size)})`
+                            {encrypt.attachedFile
+                              ? `${encrypt.attachedFile.name} (${formatFileSize(encrypt.attachedFile.size)})`
                               : 'Glissez-déposez votre fichier ici'}
                           </strong>
-                          <span>ou cliquez pour parcourir · Max 10 Mo</span>
+                          <span>ou cliquez pour parcourir · Chiffrement en flux VLK3</span>
                           <div className="fl-format-list" aria-hidden="true">
                             <span>PDF</span>
                             <span>DOC</span>
@@ -1482,23 +694,12 @@ export default function App() {
                             <span>PNG</span>
                           </div>
                           <input
-                            ref={encryptedFileInput}
+                            ref={encrypt.encryptedFileInput}
                             type="file"
                             accept=".pdf,.doc,.docx,.txt,.csv,.json,.jpg,.jpeg,.png,.webp,.gif"
-                            style={{ display: 'none' }}
-                            onChange={e => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              if (file.size > 10 * 1024 * 1024) {
-                                setAttachedFile(null);
-                                clearCipherResult();
-                                e.currentTarget.value = '';
-                                setClipboardNote('Le fichier dépasse la limite de 10 Mo.');
-                                return;
-                              }
-                              setAttachedFile(file);
-                              clearCipherResult();
-                            }}
+                            className="fl-hidden-input"
+                            onClick={auth.markFileDialogInteraction}
+                            onChange={encrypt.handleDraftFileInput}
                           />
                         </label>
                       )}
@@ -1509,19 +710,42 @@ export default function App() {
                         </span>
                         <textarea
                           id="encrypt-message-input"
-                          rows={encryptMode === 'file' ? 3 : 5}
+                          rows={encrypt.encryptMode === 'file' ? 3 : 5}
                           maxLength={1000}
-                          value={message}
-                          onChange={e => { setMessage(e.target.value); clearCipherResult(); }}
+                          value={encrypt.message}
+                          onChange={e => {
+                            encrypt.setMessage(e.target.value);
+                            encrypt.clearCipherResult();
+                          }}
                           placeholder={
-                            encryptMode === 'file'
+                            encrypt.encryptMode === 'file'
                               ? 'Note accompagnant le fichier (facultatif)…'
                               : 'Tapez votre message ici…'
                           }
                           className="ws-message-textarea"
                         />
-                        <span className="ws-char-counter-inside">{message.length}/1000</span>
+                        <span className="ws-char-counter-inside">{encrypt.message.length}/1000</span>
                       </div>
+
+                      {cryptoProgress && activeTab === 'chiffrer' && (
+                        <div className="fl-stream-progress-card" role="status" aria-live="polite">
+                          <div className="fl-stream-progress-head">
+                            <span>{cryptoProgress.stage} ({cryptoProgress.percent} %)</span>
+                            <button
+                              type="button"
+                              className="fl-stream-cancel-btn"
+                              onClick={cancelActiveCryptoOperation}
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                          <progress
+                            className="fl-stream-progress-bar"
+                            value={cryptoProgress.percent}
+                            max={100}
+                          />
+                        </div>
+                      )}
 
                       {clipboardNote && (
                         <p className="ws-status-note" role="status">{clipboardNote}</p>
@@ -1532,39 +756,46 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => void performEncrypt()}
+                  disabled={Boolean(cryptoProgress) || needsOutOfBandVerify}
+                  onClick={() => void encrypt.performEncrypt()}
                   className="ws-cta-capsule is-hero fl-encrypt-main-cta"
                 >
                   <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>Chiffrer maintenant</span>
+                  <span>
+                    {cryptoProgress
+                      ? 'Chiffrement en cours…'
+                      : needsOutOfBandVerify
+                        ? 'Confirmez le code SAS d’abord'
+                        : 'Chiffrer maintenant'}
+                  </span>
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
               <EncryptionPreviewStudio
                 senderName={activeDisplayName}
-                recipientName={lastEncryptedMeta?.contactName || selectedRecipientContact?.name}
-                draftMessage={message}
-                attachedFile={attachedFile}
-                attachedPreviewUrl={attachedPreviewUrl || null}
-                attachedKind={attachedPreviewKind}
-                attachedTextContent={attachedTextContent}
-                cipherOutput={cipherOutput}
-                encryptCount={encryptCount}
-                encryptedAttachment={encryptedAttachment}
-                isFileEnvelope={isEncryptedFileEnvelope}
-                canNativeShareFile={canNativeShareFile}
-                onNativeShareFile={() => void handleNativeShareEncryptedFile()}
-                showCiphertext={showCiphertext}
-                onToggleCiphertext={() => setShowCiphertext(visible => !visible)}
+                recipientName={encrypt.lastEncryptedMeta?.contactName || selectedRecipientContact?.name}
+                draftMessage={encrypt.message}
+                attachedFile={encrypt.attachedFile}
+                attachedPreviewUrl={encrypt.attachedPreviewUrl || null}
+                attachedKind={encrypt.attachedPreviewKind}
+                attachedTextContent={encrypt.attachedTextContent}
+                cipherOutput={encrypt.cipherOutput}
+                encryptCount={encrypt.encryptCount}
+                encryptedAttachment={encrypt.encryptedAttachment}
+                isFileEnvelope={encrypt.isEncryptedFileEnvelope}
+                canNativeShareFile={encrypt.canNativeShareFile}
+                onNativeShareFile={() => void encrypt.handleNativeShareEncryptedFile()}
+                showCiphertext={encrypt.showCiphertext}
+                onToggleCiphertext={() => encrypt.setShowCiphertext(visible => !visible)}
                 copied={copied}
                 onCopy={copyToClipboard}
                 onShareWhatsApp={partagerWhatsApp}
                 onShareGmail={partagerGmail}
-                cipherArchived={cipherArchived}
-                isSavingVaultEntry={isSavingVaultEntry}
-                onSaveEncryptedToVault={handleSaveEncryptedToVault}
-                autoArchiveOnEncrypt={settings.autoArchiveOnEncrypt}
+                cipherArchived={encrypt.cipherArchived}
+                isSavingVaultEntry={vault.isSavingVaultEntry}
+                onSaveEncryptedToVault={encrypt.handleSaveEncryptedToVault}
+                autoArchiveOnEncrypt={auth.settings.autoArchiveOnEncrypt}
               />
             </div>
           )}
@@ -1580,7 +811,7 @@ export default function App() {
                       <label htmlFor="encrypted-message">Fichier ou lien reçu</label>
                       <button
                         type="button"
-                        onClick={handlePasteClipboard}
+                        onClick={decrypt.handlePasteClipboard}
                         className="ws-inline-btn"
                         title="Coller et déchiffrer automatiquement"
                       >
@@ -1590,20 +821,20 @@ export default function App() {
                     </div>
 
                     <label
-                      className={`ws-dropzone-centered fl-decrypt-dropzone${isEncryptedFileDragging ? ' is-dragging' : ''}`}
+                      className={`ws-dropzone-centered fl-decrypt-dropzone${decrypt.isEncryptedFileDragging ? ' is-dragging' : ''}`}
                       onDragOver={event => {
                         event.preventDefault();
-                        setIsEncryptedFileDragging(true);
+                        decrypt.setIsEncryptedFileDragging(true);
                       }}
                       onDragLeave={event => {
                         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                          setIsEncryptedFileDragging(false);
+                          decrypt.setIsEncryptedFileDragging(false);
                         }
                       }}
                       onDrop={event => {
                         event.preventDefault();
-                        setIsEncryptedFileDragging(false);
-                        void handleEncryptedFile(event.dataTransfer.files[0]);
+                        decrypt.setIsEncryptedFileDragging(false);
+                        void decrypt.handleEncryptedFile(event.dataTransfer.files[0]);
                       }}
                     >
                       <span className="fl-dropzone-circle-icon" aria-hidden="true">
@@ -1620,24 +851,30 @@ export default function App() {
                         <span>JPG</span>
                         <span>PNG</span>
                       </div>
-                      <input type="file" accept=".vlk,.txt,text/plain" style={{ display: 'none' }} onChange={handleEncryptedFileChange} />
+                      <input
+                        type="file"
+                        accept=".vlk,.txt,text/plain"
+                        className="fl-hidden-input"
+                        onClick={auth.markFileDialogInteraction}
+                        onChange={decrypt.handleEncryptedFileChange}
+                      />
                     </label>
 
                     <button
                       type="button"
                       className="fl-decrypt-manual-toggle"
-                      aria-expanded={showManualDecryptInput || Boolean(decryptInput.trim())}
-                      onClick={() => setShowManualDecryptInput(prev => !prev)}
+                      aria-expanded={decrypt.showManualDecryptInput || Boolean(decrypt.decryptInput.trim())}
+                      onClick={() => decrypt.setShowManualDecryptInput(prev => !prev)}
                     >
                       <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
-                        {showManualDecryptInput || decryptInput.trim()
+                        {decrypt.showManualDecryptInput || decrypt.decryptInput.trim()
                           ? 'Masquer la saisie manuelle'
                           : 'Ou coller un texte manuellement'}
                       </span>
                     </button>
 
-                    {(showManualDecryptInput || Boolean(decryptInput.trim())) && (
+                    {(decrypt.showManualDecryptInput || Boolean(decrypt.decryptInput.trim())) && (
                       <>
                         <div className="ws-message-box is-compact">
                           <span className="ws-message-box-icon" aria-hidden="true">
@@ -1646,8 +883,8 @@ export default function App() {
                           <textarea
                             id="encrypted-message"
                             rows={2}
-                            value={decryptInput}
-                            onChange={e => setDecryptionSource(e.target.value, '')}
+                            value={decrypt.decryptInput}
+                            onChange={e => decrypt.setDecryptionSource(e.target.value, '')}
                             placeholder="Collez ici le message sécurisé ou le lien reçu"
                             className="ws-message-textarea mono is-compact"
                             aria-label="Message chiffré à déchiffrer"
@@ -1661,13 +898,33 @@ export default function App() {
 
                         <button
                           type="button"
-                          onClick={handleDecrypt}
-                          className={`fl-decrypt-mint-btn${decryptInput.trim() ? ' is-ready' : ''}`}
+                          onClick={decrypt.handleDecrypt}
+                          className={`fl-decrypt-mint-btn${decrypt.decryptInput.trim() ? ' is-ready' : ''}`}
                         >
                           <Eye className="w-4 h-4" aria-hidden="true" />
                           <span>Décrypter et afficher</span>
                         </button>
                       </>
+                    )}
+
+                    {cryptoProgress && activeTab === 'dechiffrer' && (
+                      <div className="fl-stream-progress-card" role="status" aria-live="polite">
+                        <div className="fl-stream-progress-head">
+                          <span>{cryptoProgress.stage} ({cryptoProgress.percent} %)</span>
+                          <button
+                            type="button"
+                            className="fl-stream-cancel-btn"
+                            onClick={cancelActiveCryptoOperation}
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                        <progress
+                          className="fl-stream-progress-bar"
+                          value={cryptoProgress.percent}
+                          max={100}
+                        />
+                      </div>
                     )}
 
                     {clipboardNote && (
@@ -1677,7 +934,7 @@ export default function App() {
                 </div>
               </div>
 
-              {!decryptedText ? (
+              {!decrypt.decryptedText ? (
                 <aside className="fl-decrypt-showcase" aria-label="Accès sécurisé">
                   <div className="fl-decrypt-showcase-visual">
                     <DecryptPadlockArtwork className="fl-decrypt-showcase-svg" />
@@ -1699,7 +956,7 @@ export default function App() {
                     <div className="ws-tab-card-title">
                       <h3>Contenu déchiffré</h3>
                       <p>
-                        {lastDecryptedMeta?.routeBoundInSignature
+                        {decrypt.lastDecryptedMeta?.routeBoundInSignature
                           ? 'Identités émetteur et récepteur authentifiées'
                           : 'Signature de l’émetteur vérifiée sur votre session'}
                       </p>
@@ -1709,65 +966,53 @@ export default function App() {
 
                   <div className="ws-tab-card-body">
                     <div className="fl-decrypted-reader">
-                      {lastDecryptedMeta && (
+                      {decrypt.lastDecryptedMeta && (
                         <div className="fl-auth-route-card" aria-label="Identifiants authentifiés">
                           <div className="fl-auth-party">
                             <span className="fl-auth-role">Émetteur vérifié</span>
-                            <strong>{lastDecryptedMeta.contactName}</strong>
+                            <strong>{decrypt.lastDecryptedMeta.contactName}</strong>
                             <small className="fl-auth-meta-mono">
-                              SAS {lastDecryptedMeta.contactSas || '—'} · {shortFingerprint(lastDecryptedMeta.contactFingerprint)}
+                              SAS {decrypt.lastDecryptedMeta.contactSas || '—'} · {shortFingerprint(decrypt.lastDecryptedMeta.contactFingerprint)}
                             </small>
                           </div>
                           <ChevronRight className="w-4 h-4 fl-auth-arrow" aria-hidden="true" />
                           <div className="fl-auth-party">
                             <span className="fl-auth-role">Récepteur vérifié</span>
-                            <strong>{lastDecryptedMeta.recipientName || activeDisplayName}</strong>
+                            <strong>{decrypt.lastDecryptedMeta.recipientName || activeDisplayName}</strong>
                             <small className="fl-auth-meta-mono">
-                              SAS {lastDecryptedMeta.recipientSas || profil?.sasCode || '—'} · {shortFingerprint(lastDecryptedMeta.recipientFingerprint || profil?.empreinte)}
+                              SAS {decrypt.lastDecryptedMeta.recipientSas || auth.profil?.sasCode || '—'} · {shortFingerprint(decrypt.lastDecryptedMeta.recipientFingerprint || auth.profil?.empreinte)}
                             </small>
                           </div>
                         </div>
                       )}
 
-                      <p className="authenticated-result-text">{decryptedText}</p>
+                      <p className="authenticated-result-text">{decrypt.decryptedText}</p>
 
-                      {decryptedFile && previewKind && settings.openPreviewAutomatically && (
+                      {decrypt.decryptedFile && decrypt.previewKind && auth.settings.openPreviewAutomatically && (
                         <div className="fl-inline-doc-preview">
-                          {previewKind === 'image' && (
+                          {decrypt.previewKind === 'image' && (
                             <button
                               type="button"
                               className="ws-studio-image-btn is-compact"
-                              onClick={() => setShowDecryptedPreviewModal(true)}
+                              onClick={() => decrypt.setShowDecryptedPreviewModal(true)}
                               title="Agrandir en plein écran"
                             >
-                              <img src={decryptedFile.dataUrl || decryptedFile.url} alt={decryptedFile.name} />
+                              <img src={decrypt.decryptedFile.url} alt={decrypt.decryptedFile.name} />
                             </button>
                           )}
 
-                          {previewKind === 'pdf' && (
-                            <object
-                              data={decryptedFile.url}
-                              type="application/pdf"
-                              className="ws-preview-sheet-pdf"
-                              aria-label={`Lecteur PDF de ${decryptedFile.name}`}
-                            >
-                              <embed src={decryptedFile.url} type="application/pdf" className="ws-preview-sheet-pdf" />
-                              <p className="ws-preview-sheet-note">Document PDF prêt à télécharger.</p>
-                            </object>
+                          {decrypt.previewKind === 'text' && decrypt.decryptedFile.textContent && (
+                            <pre className="ws-preview-sheet-text">{decrypt.decryptedFile.textContent.slice(0, 8000)}</pre>
                           )}
 
-                          {previewKind === 'text' && decryptedFile.textContent && (
-                            <pre className="ws-preview-sheet-text">{decryptedFile.textContent.slice(0, 8000)}</pre>
-                          )}
-
-                          {previewKind === 'document' && (
+                          {(decrypt.previewKind === 'document' || decrypt.previewKind === 'pdf') && (
                             <div className="ws-decrypted-doc-card is-compact-banner">
                               <span className="ws-decrypted-doc-icon" aria-hidden="true">
                                 <FileText className="w-5 h-5" />
                               </span>
                               <div className="ws-decrypted-doc-meta">
-                                <strong>{decryptedFile.name}</strong>
-                                <span>{formatFileSize(decryptedFile.sizeBytes)} · Document prêt au téléchargement</span>
+                                <strong>{decrypt.decryptedFile.name}</strong>
+                                <span>{formatFileSize(decrypt.decryptedFile.sizeBytes)} · Fichier vérifié prêt au téléchargement sécurisé</span>
                               </div>
                             </div>
                           )}
@@ -1775,31 +1020,35 @@ export default function App() {
                       )}
 
                       <div className="decrypted-file-actions">
-                        {decryptedFile && (
+                        {decrypt.decryptedFile && (decrypt.previewKind === 'image' || decrypt.previewKind === 'text') && (
                           <button
                             type="button"
                             className="secondary-action-button"
-                            onClick={() => setShowDecryptedPreviewModal(true)}
+                            onClick={() => decrypt.setShowDecryptedPreviewModal(true)}
                           >
                             <Maximize2 className="w-4 h-4" aria-hidden="true" />
                             <span>Plein écran</span>
                           </button>
                         )}
-                        {decryptedFile && (
-                          <a className="secondary-action-button" href={decryptedFile.url} download={decryptedFile.name}>
+                        {decrypt.decryptedFile && (
+                          <a
+                            className="secondary-action-button"
+                            href={decrypt.decryptedFile.url}
+                            download={sanitizeDownloadFilename(decrypt.decryptedFile.name)}
+                          >
                             <Download className="w-4 h-4" aria-hidden="true" />
-                            <span>Télécharger ({formatFileSize(decryptedFile.sizeBytes)})</span>
+                            <span>Télécharger ({formatFileSize(decrypt.decryptedFile.sizeBytes)})</span>
                           </a>
                         )}
-                        {decryptedCiphertext && !decryptedArchived && (
+                        {decrypt.canArchiveDecryptedEntry && !decrypt.decryptedArchived && (
                           <button
                             type="button"
                             className="secondary-action-button"
-                            onClick={handleSaveToVault}
-                            disabled={isSavingVaultEntry}
+                            onClick={decrypt.handleSaveToVault}
+                            disabled={vault.isSavingVaultEntry}
                           >
                             <Archive className="w-4 h-4" aria-hidden="true" />
-                            <span>{isSavingVaultEntry ? 'Archivage…' : 'Archiver'}</span>
+                            <span>{vault.isSavingVaultEntry ? 'Archivage…' : 'Archiver'}</span>
                           </button>
                         )}
                       </div>
@@ -1813,18 +1062,20 @@ export default function App() {
           {/* ONGLET CONTACTS */}
           {activeTab === 'contacts' && (
             <ContactsPanel
-              contacts={contacts}
-              vaultEntries={vaultEntries}
-              blockedFingerprints={settings.blockedContactFingerprints}
-              compactLists={settings.compactLists}
-              onAddContact={handleAddContact}
+              contacts={contactsState.contacts}
+              vaultEntries={vault.vaultEntries}
+              blockedFingerprints={auth.settings.blockedContactFingerprints}
+              compactLists={auth.settings.compactLists}
+              contactsError={contactsState.contactsLoadError}
+              onAddContact={contactsState.handleAddContact}
+              onToggleContactVerified={contactsState.handleToggleContactVerified}
               onOpenMyQr={() => setShowMyQrModal(true)}
               onOpenScanQr={() => setShowScanQrModal(true)}
-              onOpenVaultEntry={handleOpenVaultEntry}
+              onOpenVaultEntry={decrypt.handleOpenVaultEntry}
               onQuickCompose={(contactId, mode) => {
-                setSelectedRecipient(contactId);
-                setEncryptMode(mode);
-                clearCipherResult();
+                encrypt.setSelectedRecipient(contactId);
+                encrypt.setEncryptMode(mode);
+                encrypt.clearCipherResult();
                 setActiveTab('chiffrer');
               }}
             />
@@ -1833,14 +1084,14 @@ export default function App() {
           {/* ONGLET COFFRE */}
           {activeTab === 'coffre' && (
             <VaultPanel
-              entries={vaultEntries}
-              notice={vaultNotice}
-              autoArchiveOnDecrypt={settings.autoArchiveOnDecrypt}
-              autoArchiveOnEncrypt={settings.autoArchiveOnEncrypt}
-              compactLists={settings.compactLists}
-              onOpenEntry={handleOpenVaultEntry}
+              entries={vault.vaultEntries}
+              notice={vault.vaultNotice}
+              autoArchiveOnDecrypt={auth.settings.autoArchiveOnDecrypt}
+              autoArchiveOnEncrypt={auth.settings.autoArchiveOnEncrypt}
+              compactLists={auth.settings.compactLists}
+              onOpenEntry={decrypt.handleOpenVaultEntry}
               onCopyCiphertext={copyToClipboard}
-              onDeleteEntry={handleDeleteVaultEntry}
+              onDeleteEntry={vault.handleDeleteVaultEntry}
               onNavigateTab={setActiveTab}
             />
           )}
@@ -1850,25 +1101,49 @@ export default function App() {
             <SettingsPanel
               activeSection={settingsSection}
               onSelectSection={setSettingsSection}
-              sessionUsername={sessionUsername}
-              profil={profil}
-              profilePhoto={profilePhoto}
-              profilePhotoNotice={profilePhotoNotice}
-              profilePhotoInput={profilePhotoInput}
-              onProfilePhotoChange={handleProfilePhotoChange}
-              onRemoveProfilePhoto={handleRemoveProfilePhoto}
-              publicCard={publicCard}
+              sessionUsername={auth.sessionUsername}
+              profil={auth.profil}
+              profilePhoto={auth.profilePhoto}
+              profilePhotoNotice={auth.profilePhotoNotice}
+              profilePhotoInput={auth.profilePhotoInput}
+              onProfilePhotoChange={auth.handleProfilePhotoChange}
+              onRemoveProfilePhoto={auth.handleRemoveProfilePhoto}
+              publicCard={auth.publicCard}
               inviteUrl={inviteUrl}
               copied={copied}
               onCopy={copyToClipboard}
               onShareWhatsApp={partagerWhatsApp}
               onShareGmail={partagerGmail}
-              onShowRecoveryCode={handleShowRecoveryCode}
+              onShowRecoveryCode={auth.handleShowRecoveryCode}
               onOpenMyQr={() => setShowMyQrModal(true)}
-              settings={settings}
-              onUpdateSettings={handleUpdateSettings}
-              contacts={contacts}
-              onLockNow={handleLogout}
+              settings={auth.settings}
+              onUpdateSettings={auth.handleUpdateSettings}
+              contacts={contactsState.contacts}
+              onLockNow={auth.handleLogout}
+              storageDiagnostics={vault.storageDiagnostics}
+              onRefreshStorageDiagnostics={() =>
+                auth.profil ? vault.refreshStorageDiagnostics(auth.profil.empreinte) : Promise.resolve()
+              }
+              onRequestStoragePersist={vault.handleRequestStoragePersist}
+              backupMeta={auth.backupMeta}
+              isBackupBusy={auth.isBackupBusy}
+              backupNotice={auth.backupNotice}
+              backupError={auth.backupError}
+              onGenerateKit={auth.handleGenerateNewRecoveryKit}
+              onRequestExportVlkBackup={() => {
+                auth.setBackupError('');
+                setMnemonicPromptMode('export_file');
+              }}
+              onRequestUploadRemoteBackup={() => {
+                auth.setBackupError('');
+                setMnemonicPromptMode('upload_remote');
+              }}
+              onVerifyKitDryRun={auth.handleVerifyKitDryRun}
+              onOpenRotationModal={() => {
+                auth.setRotationError('');
+                auth.setRotationResult(null);
+                setShowRotationModal(true);
+              }}
             />
           )}
 
@@ -1885,8 +1160,8 @@ export default function App() {
         isOpen={showMyQrModal}
         onClose={() => setShowMyQrModal(false)}
         displayName={activeDisplayName}
-        sasCode={profil?.sasCode ?? ''}
-        publicCard={publicCard}
+        sasCode={auth.profil?.sasCode ?? ''}
+        publicCard={auth.publicCard}
         inviteUrl={inviteUrl}
         copied={copied}
         onCopy={copyToClipboard}
@@ -1903,27 +1178,27 @@ export default function App() {
         }}
       />
 
-      {!recoveryCode && (
+      {!auth.recoveryCode && (
         <InviteConfirmModal
           pendingCardText={pendingInviteCard}
           myInviteUrl={inviteUrl}
           myDisplayName={activeDisplayName}
-          mySasCode={profil?.sasCode ?? ''}
+          mySasCode={auth.profil?.sasCode ?? ''}
           copied={copied}
           onCopy={copyToClipboard}
           onShareWhatsApp={partagerWhatsApp}
           onShareGmail={partagerGmail}
           onCancel={() => setPendingInviteCard(null)}
           onConfirmAdd={async (customName, cardText) => {
-            await handleAddContact(customName, cardText);
+            await contactsState.handleAddContact(customName, cardText);
             setActiveTab('contacts');
           }}
           onDone={() => setPendingInviteCard(null)}
         />
       )}
 
-      {showDecryptedPreviewModal && decryptedFile && previewKind && (
-        <div className="file-preview-backdrop" onClick={() => setShowDecryptedPreviewModal(false)}>
+      {decrypt.showDecryptedPreviewModal && decrypt.decryptedFile && decrypt.previewKind && (
+        <div className="file-preview-backdrop" onClick={() => decrypt.setShowDecryptedPreviewModal(false)}>
           <section
             className="file-preview-dialog"
             role="dialog"
@@ -1934,72 +1209,108 @@ export default function App() {
             <header className="file-preview-header">
               <div>
                 <h2 id="file-preview-title">Aperçu plein écran</h2>
-                <p>{decryptedFile.name} · {formatFileSize(decryptedFile.sizeBytes)}</p>
+                <p>{decrypt.decryptedFile.name} · {formatFileSize(decrypt.decryptedFile.sizeBytes)}</p>
               </div>
               <button
                 type="button"
                 className="file-preview-close"
                 aria-label="Fermer l’aperçu"
-                onClick={() => setShowDecryptedPreviewModal(false)}
+                onClick={() => decrypt.setShowDecryptedPreviewModal(false)}
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </header>
-            <div className={`file-preview-content ${previewKind}-preview`}>
-              {previewKind === 'image' && (
-                <img src={decryptedFile.dataUrl || decryptedFile.url} alt={decryptedFile.name} />
+            <div className={`file-preview-content ${decrypt.previewKind}-preview`}>
+              {decrypt.previewKind === 'image' && (
+                <img src={decrypt.decryptedFile.url} alt={decrypt.decryptedFile.name} />
               )}
-              {previewKind === 'pdf' && (
-                <object
-                  data={decryptedFile.url}
-                  type="application/pdf"
-                  className="ws-pdf-viewer"
-                  aria-label={`Aperçu PDF de ${decryptedFile.name}`}
-                >
-                  <embed src={decryptedFile.url} type="application/pdf" className="ws-pdf-viewer" />
-                  <div className="ws-preview-fallback">
-                    <FileText className="w-10 h-10" aria-hidden="true" />
-                    <strong>Aperçu PDF intégré indisponible dans ce navigateur</strong>
-                    <p>Téléchargez ou ouvrez le document PDF déchiffré pour le consulter en plein écran.</p>
-                    <a
-                      className="secondary-action-button"
-                      href={decryptedFile.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                      <span>Ouvrir dans un onglet</span>
-                    </a>
-                  </div>
-                </object>
-              )}
-              {previewKind === 'text' && (
+              {decrypt.previewKind === 'text' && (
                 <pre className="ws-decrypted-doc-pre is-modal">
-                  {decryptedFile.textContent ?? ''}
+                  {decrypt.decryptedFile.textContent ?? ''}
                 </pre>
               )}
-              {previewKind === 'document' && (
+              {(decrypt.previewKind === 'document' || decrypt.previewKind === 'pdf') && (
                 <div className="ws-preview-fallback">
                   <FileText className="w-12 h-12" aria-hidden="true" />
-                  <strong>{decryptedFile.name}</strong>
+                  <strong>{decrypt.decryptedFile.name}</strong>
                   <p>
-                    Ce format ({decryptedFile.mimeType}) a été authentifié et déchiffré ({formatFileSize(decryptedFile.sizeBytes)}). Téléchargez-le pour l’ouvrir avec votre application bureautique.
+                    Ce fichier a été authentifié et déchiffré ({formatFileSize(decrypt.decryptedFile.sizeBytes)}). Par mesure de sécurité, téléchargez-le pour l’ouvrir avec votre application dédiée.
                   </p>
                 </div>
               )}
             </div>
             <div className="file-preview-actions">
-              <a className="secondary-action-button" href={decryptedFile.url} download={decryptedFile.name}>
+              <a
+                className="secondary-action-button"
+                href={decrypt.decryptedFile.url}
+                download={sanitizeDownloadFilename(decrypt.decryptedFile.name)}
+              >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Télécharger le fichier</span>
               </a>
-              <button type="button" className="secondary-action-button" onClick={() => setShowDecryptedPreviewModal(false)}>
+              <button
+                type="button"
+                className="secondary-action-button"
+                onClick={() => decrypt.setShowDecryptedPreviewModal(false)}
+              >
                 Fermer
               </button>
             </div>
           </section>
         </div>
       )}
+
+      <RecoveryKitModal
+        isOpen={Boolean(auth.activeGeneratedKit && auth.profil)}
+        kit={auth.activeGeneratedKit}
+        identityFingerprint={auth.profil?.empreinte ?? ''}
+        onConfirmed={() => {
+          if (auth.profil) {
+            void auth.refreshBackupMeta(auth.profil.empreinte);
+          }
+        }}
+        onClose={() => auth.setActiveGeneratedKit(null)}
+        onExportBackupWithMnemonic={auth.handleExportVlkBackupWithMnemonic}
+        onUploadRemoteBackupWithMnemonic={auth.handleUploadRemoteBackupWithMnemonic}
+        isBusy={auth.isBackupBusy}
+        progress={auth.backupProgress}
+      />
+
+      <MnemonicPromptModal
+        isOpen={Boolean(mnemonicPromptMode)}
+        mode={mnemonicPromptMode}
+        isBusy={auth.isBackupBusy}
+        progress={auth.backupProgress}
+        error={auth.backupError}
+        onSubmit={async mnemonic => {
+          if (mnemonicPromptMode === 'export_file') {
+            await auth.handleExportVlkBackupWithMnemonic(mnemonic);
+          } else if (mnemonicPromptMode === 'upload_remote') {
+            await auth.handleUploadRemoteBackupWithMnemonic(mnemonic);
+          }
+          setMnemonicPromptMode(null);
+        }}
+        onClose={() => {
+          auth.setBackupError('');
+          setMnemonicPromptMode(null);
+        }}
+      />
+
+      <IdentityRotationModal
+        isOpen={showRotationModal}
+        isBusy={auth.isBackupBusy}
+        error={auth.rotationError}
+        result={auth.rotationResult}
+        onExecuteRotation={auth.handleExecuteIdentityRotation}
+        onCopyText={text => {
+          void copyToClipboard(text);
+        }}
+        onClose={() => {
+          auth.setRotationError('');
+          auth.setRotationResult(null);
+          setShowRotationModal(false);
+        }}
+      />
     </div>
   );
 }

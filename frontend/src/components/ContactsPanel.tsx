@@ -31,7 +31,9 @@ interface ContactsPanelProps {
   vaultEntries: VaultEntry[];
   blockedFingerprints: string[];
   compactLists: boolean;
+  contactsError?: string;
   onAddContact: (name: string, cardText: string) => Promise<void>;
+  onToggleContactVerified?: (contactId: string, verified: boolean) => Promise<void>;
   onOpenMyQr: () => void;
   onOpenScanQr: () => void;
   onOpenVaultEntry: (entry: VaultEntry) => void;
@@ -58,7 +60,9 @@ export function ContactsPanel({
   vaultEntries,
   blockedFingerprints,
   compactLists,
+  contactsError,
   onAddContact,
+  onToggleContactVerified,
   onOpenMyQr,
   onOpenScanQr,
   onOpenVaultEntry,
@@ -198,6 +202,7 @@ export function ContactsPanel({
         </div>
       </div>
 
+      {contactsError && <p role="alert" className="auth-error">{contactsError}</p>}
       {contactSuccess && <p role="status" className="vault-notice">{contactSuccess}</p>}
 
       <div className="ws-tab-grid ws-tab-grid--contacts">
@@ -398,7 +403,9 @@ export function ContactsPanel({
                     <h3>{selectedContact.name}</h3>
                     <span className="fl-detail-verified">
                       <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Identité vérifiée</span>
+                      <span>
+                        {selectedContact.verifiedOutOfBand ? 'Vérifié hors-bande' : 'À vérifier hors-bande'}
+                      </span>
                     </span>
                   </div>
                 </div>
@@ -480,13 +487,27 @@ export function ContactsPanel({
                     <div className="fl-detail-kv-row">
                       <dt>
                         <span className="fl-kv-icon" aria-hidden="true"><ShieldCheck className="w-4 h-4" /></span>
-                        <span>Statut</span>
+                        <span>Vérification SAS</span>
                       </dt>
-                      <dd>
-                        <span className="fl-status-inline">
+                      <dd className="fl-verify-dd">
+                        <span className={`fl-status-inline${selectedContact.verifiedOutOfBand ? '' : ' is-pending'}`}>
                           <span className="fl-status-dot" aria-hidden="true" />
-                          <span>Correspondant actif</span>
+                          <span>{selectedContact.verifiedOutOfBand ? 'Vérifié hors-bande' : 'Non confirmé'}</span>
                         </span>
+                        {onToggleContactVerified && (
+                          <button
+                            type="button"
+                            className="ws-inline-btn"
+                            onClick={() =>
+                              void onToggleContactVerified(
+                                selectedContact.id,
+                                !selectedContact.verifiedOutOfBand
+                              )
+                            }
+                          >
+                            <span>{selectedContact.verifiedOutOfBand ? 'Retirer' : 'Confirmer'}</span>
+                          </button>
+                        )}
                       </dd>
                     </div>
                     <div className="fl-detail-kv-row">

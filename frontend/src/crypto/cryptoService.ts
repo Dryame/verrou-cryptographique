@@ -20,6 +20,39 @@ export interface CarteContact {
   sasCode: string;
 }
 
+export function isDisallowedControlOrBidiCode(code: number): boolean {
+  return (
+    code < 0x20 ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0x200e ||
+    code === 0x200f ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069) ||
+    code === 0xfeff
+  );
+}
+
+export function stripDisallowedControlAndBidiChars(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (!isDisallowedControlOrBidiCode(code)) {
+      out += input[i];
+    }
+  }
+  return out;
+}
+
+export function sanitizeDisplayName(rawName: string, maxLength = 50): string {
+  if (typeof rawName !== 'string') return '';
+  const nfc = rawName.normalize('NFC');
+  const stripped = stripDisallowedControlAndBidiChars(nfc);
+  return stripped.replace(/\s+/g, ' ').trim().slice(0, maxLength).trim();
+}
+
+const SAS_MODULUS = 100_000;
+const SAS_UNBIASED_LIMIT = Math.floor(0x1_0000_0000 / SAS_MODULUS) * SAS_MODULUS;
+
 export function calculerEmpreinteEtSas(
   clePubChiffrement: Uint8Array,
   clePubSignature: Uint8Array,
@@ -29,12 +62,39 @@ export function calculerEmpreinteEtSas(
   clesPubliques.set(clePubChiffrement);
   clesPubliques.set(clePubSignature, clePubChiffrement.length);
   const empreinteBytes = sodium.crypto_generichash(32, clesPubliques, null);
-  const sasCode = `${100 + (((empreinteBytes[0] * 256) + empreinteBytes[1]) % 900)} - ${100 + (((empreinteBytes[2] * 256) + empreinteBytes[3]) % 900)}`;
-  return { empreinte: sodium.to_hex(empreinteBytes), sasCode };
+
+  const groups: string[] = [];
+  let attempt = 0;
+  while (groups.length < 4) {
+    const label = attempt === 0 ? 'VERROU-SAS-V1\n' : `VERROU-SAS-V1-RETRY:${attempt}\n`;
+    const prefix = sodium.from_string(label);
+    const sasInput = new Uint8Array(prefix.length + clesPubliques.length);
+    sasInput.set(prefix, 0);
+    sasInput.set(clesPubliques, prefix.length);
+    const digest = sodium.crypto_generichash(64, sasInput, null);
+    const view = new DataView(digest.buffer, digest.byteOffset, digest.byteLength);
+
+    for (let offset = 0; offset + 4 <= digest.byteLength && groups.length < 4; offset += 4) {
+      const value = view.getUint32(offset, false);
+      if (value < SAS_UNBIASED_LIMIT) {
+        groups.push(String(value % SAS_MODULUS).padStart(5, '0'));
+      }
+    }
+    attempt += 1;
+  }
+
+  return {
+    empreinte: sodium.to_hex(empreinteBytes),
+    sasCode: groups.join(' - ')
+  };
 }
 
 export async function genererIdentite(prenom: string): Promise<ProfilLocal> {
   const sodium = await getSodium();
+  const cleanPrenom = sanitizeDisplayName(prenom);
+  if (!cleanPrenom) {
+    throw new Error('Veuillez renseigner un nom d’utilisateur valide.');
+  }
   const paireBox = sodium.crypto_box_keypair();
   const paireSign = sodium.crypto_sign_keypair();
   const clePriveeRevoquationSeed = sodium.randombytes_buf(sodium.crypto_sign_SEEDBYTES);
@@ -42,7 +102,7 @@ export async function genererIdentite(prenom: string): Promise<ProfilLocal> {
   const { empreinte, sasCode } = calculerEmpreinteEtSas(paireBox.publicKey, paireSign.publicKey, sodium);
 
   return {
-    prenom,
+    prenom: cleanPrenom,
     clePubChiffrement: paireBox.publicKey,
     clePriveeChiffrement: paireBox.privateKey,
     clePubSignature: paireSign.publicKey,
@@ -54,31 +114,47 @@ export async function genererIdentite(prenom: string): Promise<ProfilLocal> {
   };
 }
 
+export function computeRecoveryCodeChecksumHex(
+  empreinte: string,
+  seedHex: string,
+  sodium: Awaited<ReturnType<typeof getSodium>>
+): string {
+  const input = sodium.from_string(
+    `VERROU-RECOVERY-CHK-V2\n${empreinte.toLowerCase()}\n${seedHex.toLowerCase()}`
+  );
+  return sodium.to_hex(sodium.crypto_generichash(4, input, null)).toLowerCase();
+}
+
 export async function creerCodeRecuperation(profil: ProfilLocal): Promise<string> {
   const sodium = await getSodium();
-  return `VLK-RECOVERY-V1:${profil.empreinte}:${sodium.to_hex(profil.clePriveeRevoquationSeed)}`;
+  const empreinte = profil.empreinte.toLowerCase();
+  const seedHex = sodium.to_hex(profil.clePriveeRevoquationSeed).toLowerCase();
+  const checksum = computeRecoveryCodeChecksumHex(empreinte, seedHex, sodium);
+  return `VLK-RECOVERY-V2:${empreinte}:${seedHex}:${checksum}`;
 }
 
 export async function creerCarteContact(profil: ProfilLocal): Promise<string> {
   const sodium = await getSodium();
-  return `VERROU-CARTE:${profil.prenom}:${sodium.to_base64(profil.clePubChiffrement)}:${sodium.to_base64(profil.clePubSignature)}`;
+  const safeName = sanitizeDisplayName(profil.prenom).replace(/:/g, ' ') || 'Utilisateur';
+  return `VERROU-CARTE:${safeName}:${sodium.to_base64(profil.clePubChiffrement)}:${sodium.to_base64(profil.clePubSignature)}`;
 }
 
 export async function lireCarteContact(carte: string): Promise<CarteContact> {
   const sodium = await getSodium();
+  const trimmedCard = carte.trim();
   const prefixe = 'VERROU-CARTE:';
-  if (!carte.startsWith(prefixe)) {
+  if (!trimmedCard.startsWith(prefixe)) {
     throw new Error('Carte invalide : le format VERROU-CARTE est requis.');
   }
 
-  const separateurSignature = carte.lastIndexOf(':');
-  const separateurChiffrement = carte.lastIndexOf(':', separateurSignature - 1);
+  const separateurSignature = trimmedCard.lastIndexOf(':');
+  const separateurChiffrement = trimmedCard.lastIndexOf(':', separateurSignature - 1);
   if (separateurChiffrement <= prefixe.length || separateurSignature <= separateurChiffrement + 1) {
     throw new Error('Carte contact invalide ou incomplète.');
   }
-  const prenom = carte.slice(prefixe.length, separateurChiffrement).trim();
-  const cleChiffrementEncodee = carte.slice(separateurChiffrement + 1, separateurSignature);
-  const cleSignatureEncodee = carte.slice(separateurSignature + 1);
+  const prenom = sanitizeDisplayName(trimmedCard.slice(prefixe.length, separateurChiffrement));
+  const cleChiffrementEncodee = trimmedCard.slice(separateurChiffrement + 1, separateurSignature).trim();
+  const cleSignatureEncodee = trimmedCard.slice(separateurSignature + 1).trim();
   if (!prenom || !cleChiffrementEncodee || !cleSignatureEncodee) {
     throw new Error('Carte contact invalide ou incomplète.');
   }

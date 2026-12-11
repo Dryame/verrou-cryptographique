@@ -1,47 +1,78 @@
-name: Deploy Pages
+name: CI & Security Verification
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
+  pull_request:
+    branches: [main]
 
 jobs:
-  build:
+  frontend-verify:
+    name: Frontend Lint, Typecheck, Crypto Tests & Build
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      
-      # SHA correct pour upload-pages-artifact v5.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: frontend/dist
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  deploy:
-    needs: build
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run linter (oxlint / lint script)
+        run: npm run lint
+
+      - name: TypeScript strict typecheck
+        run: npx tsc --noEmit
+
+      - name: Run frontend crypto & security test suite
+        run: npm test
+
+      - name: Verify production build (self-hosted fonts & strict CSP)
+        env:
+          VITE_API_BASE_URL: https://api.fasolock.example
+          VITE_REGISTRY_PUBKEY_HEX: 0000000000000000000000000000000000000000000000000000000000000000
+        run: npm run build
+
+      - name: Verify zero external Google Fonts references in build
+        run: |
+          if grep -rnE "fonts\.googleapis\.com|fonts\.gstatic\.com" dist/ index.html src/; then
+            echo "ERROR: External Google Fonts reference detected!"
+            exit 1
+          fi
+
+  backend-verify:
+    name: Backend FastAPI Tests & Syntax Check
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - id: deployment
-        # SHA correct pour deploy-pages v5.0.1
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Python compile check
+        run: python -m compileall -q app tests
+
+      - name: Run backend security & registry unit tests
+        run: python -m unittest discover -s tests -v

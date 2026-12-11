@@ -337,17 +337,19 @@ export function VaultPanel({
                             <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Ouvrir</span>
                           </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              onCopyCiphertext(entry.ciphertext);
-                            }}
-                          >
-                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Copier le bloc</span>
-                          </button>
+                          {Boolean(entry.ciphertext) && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onCopyCiphertext(entry.ciphertext);
+                              }}
+                            >
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Copier le bloc</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             role="menuitem"

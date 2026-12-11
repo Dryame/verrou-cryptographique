@@ -1,32 +1,37 @@
-# React + TypeScript + Vite
+# Verrou Cryptographique
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Verrou Cryptographique** est une application open source de messagerie et de registre d'identités de bout en bout (E2EE), basée sur une architecture "zero-knowledge". 
 
-Currently, two official plugins are available:
+Le serveur agit comme un annuaire de clés publiques et de récupération : **il ne détient ni les phrases secrètes, ni les clés privées, et ne peut donc pas déchiffrer vos messages.**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Vision et Objectifs
 
-## React Compiler
+La distribution et la révocation des clés publiques sont les maillons faibles des systèmes de messagerie sécurisée. Ce projet vise à fournir une alternative auditable et auto-hébergeable :
+- Une identité cryptographique vérifiable (via empreinte BLAKE2b et code SAS).
+- Un registre de clés publiques avec un mécanisme de révocation robuste.
+- Un système de récupération de compte sécurisé (sans que le serveur ne puisse usurper l'identité).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Fonctionnalités principales
 
-## Expanding the Oxlint configuration
+- **Génération d'identité locale** : Génération de paires de clés (Ed25519) directement dans le navigateur via `libsodium.js`.
+- **Chiffrement de bout en bout** : Les messages sont chiffrés côté client.
+- **Registre de clés publiques** : Publication sécurisée et signée de la clé publique.
+- **Vérification hors-bande** : Calcul d'un code SAS (Short Authentication String) permettant aux utilisateurs de vérifier leurs identités mutuelles.
+- **Révocation** : Possibilité de révoquer une clé compromise.
+- **Récupération zero-knowledge** : Un mécanisme de secours permet de restaurer l'accès sans transmettre la clé privée au serveur.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Architecture technique
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+- **`backend/`** : API REST développée avec **FastAPI** (Python). Elle gère le registre (SQLAlchemy + PostgreSQL), vérifie les signatures (PyNaCl) et stocke les données de récupération chiffrées.
+- **`frontend/`** : Application web **React + TypeScript** (via Vite). Elle contient toute la logique cryptographique sensible et utilise `libsodium.js`.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Installation et Lancement (Développement)
+
+### Prérequis
+- Docker et Docker Compose
+- Node.js (v18+) et npm
+- Python 3.10+
+
+### 1. Lancer le Backend et la Base de données
+```bash
+docker-compose up -d

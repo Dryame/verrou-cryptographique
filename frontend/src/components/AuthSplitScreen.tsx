@@ -2,18 +2,24 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  CloudDownload,
   Eye,
   EyeOff,
+  FileArchive,
   KeyRound,
   Lock,
   LogIn,
+  RotateCcw,
   ShieldCheck,
+  Upload,
   User,
   UserPlus,
   Zap
 } from 'lucide-react';
+import type { BackupProgressInfo } from '../crypto/backupService';
+import { formatFileSize } from '../utils/filePreview';
 
-export type AuthScreenMode = 'login' | 'register';
+export type AuthScreenMode = 'login' | 'register' | 'restore';
 
 interface AuthSplitScreenProps {
   showRecovery: boolean;
@@ -39,6 +45,15 @@ interface AuthSplitScreenProps {
   onCloseRecovery: () => void;
   onRevokeIdentity: () => void;
   onBackHome: () => void;
+  isRestoringBackup?: boolean;
+  restoreProgress?: BackupProgressInfo | null;
+  onRestoreBackup?: (params: {
+    source: 'file' | 'remote';
+    file: File | null;
+    mnemonic: string;
+    newPassword: string;
+    newPasswordConfirm: string;
+  }) => Promise<void>;
 }
 
 export function AuthSplitScreen({
@@ -64,12 +79,24 @@ export function AuthSplitScreen({
   onOpenRecovery,
   onCloseRecovery,
   onRevokeIdentity,
-  onBackHome
+  onBackHome,
+  isRestoringBackup = false,
+  restoreProgress = null,
+  onRestoreBackup
 }: AuthSplitScreenProps) {
   const [showPass, setShowPass] = useState(false);
   const [showPassConfirm, setShowPassConfirm] = useState(false);
+  const [restoreSource, setRestoreSource] = useState<'file' | 'remote'>('file');
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreMnemonic, setRestoreMnemonic] = useState('');
+  const [restorePass, setRestorePass] = useState('');
+  const [restorePassConfirm, setRestorePassConfirm] = useState('');
+  const [showRestorePass, setShowRestorePass] = useState(false);
+  const [showRestorePassConfirm, setShowRestorePassConfirm] = useState(false);
 
   const isRegister = !showRecovery && authMode === 'register';
+  const isRestore = !showRecovery && authMode === 'restore';
+  const inspectedPass = isRestore ? restorePass : loginPass;
 
   return (
     <div className="verrou-app login-page">
@@ -123,7 +150,9 @@ export function AuthSplitScreen({
                 <p>
                   {showRecovery
                     ? 'Révoquez une clé locale compromise grâce à votre code de récupération hors ligne, sans dépendre d’aucun tiers.'
-                    : 'Accédez à votre espace cryptographique en toute confiance et protégez vos échanges de bout en bout.'}
+                    : isRestore
+                      ? 'Restaurez votre identité complète, vos contacts et votre coffre chiffré sur un appareil vierge grâce à vos 24 mots.'
+                      : 'Accédez à votre espace cryptographique en toute confiance et protégez vos échanges de bout en bout.'}
                 </p>
               </div>
 
@@ -221,7 +250,7 @@ export function AuthSplitScreen({
                       className="cyber-textarea mono"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="VLK-RECOVERY-V1:…"
+                      placeholder="VLK-RECOVERY-V2:…"
                     />
                     {recoveryError && <p className="recovery-error" role="alert">{recoveryError}</p>}
                     <p className="recovery-warning">
@@ -257,6 +286,221 @@ export function AuthSplitScreen({
                       <span>Retour à la connexion</span>
                     </button>
                   </div>
+                </>
+              ) : isRestore ? (
+                <>
+                  <header className="auth-pane-header">
+                    <h1 id="login-page-title">
+                      Restaurer une <span>Sauvegarde</span>
+                    </h1>
+                    <p className="auth-subtitle">
+                      Importez un fichier .vlkbackup ou récupérez votre sauvegarde chiffrée avec vos 24 mots et une nouvelle phrase secrète.
+                    </p>
+                  </header>
+
+                  <form
+                    onSubmit={event => {
+                      event.preventDefault();
+                      if (!onRestoreBackup) return;
+                      void onRestoreBackup({
+                        source: restoreSource,
+                        file: restoreFile,
+                        mnemonic: restoreMnemonic,
+                        newPassword: restorePass,
+                        newPasswordConfirm: restorePassConfirm
+                      }).then(() => {
+                        setRestoreMnemonic('');
+                        setRestorePass('');
+                        setRestorePassConfirm('');
+                        setRestoreFile(null);
+                      });
+                    }}
+                    className="auth-form"
+                  >
+                    <div className="fl-restore-source-tabs" role="tablist" aria-label="Source de sauvegarde">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={restoreSource === 'file'}
+                        className={`fl-restore-source-btn${restoreSource === 'file' ? ' is-active' : ''}`}
+                        onClick={() => setRestoreSource('file')}
+                      >
+                        <FileArchive className="w-4 h-4" aria-hidden="true" />
+                        <span>Fichier .vlkbackup</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={restoreSource === 'remote'}
+                        className={`fl-restore-source-btn${restoreSource === 'remote' ? ' is-active' : ''}`}
+                        onClick={() => setRestoreSource('remote')}
+                      >
+                        <CloudDownload className="w-4 h-4" aria-hidden="true" />
+                        <span>Serveur chiffré</span>
+                      </button>
+                    </div>
+
+                    {restoreSource === 'file' && (
+                      <label className={`fl-restore-file-box${restoreFile ? ' has-file' : ''}`}>
+                        <Upload className="w-4 h-4" aria-hidden="true" />
+                        <span>
+                          {restoreFile
+                            ? `${restoreFile.name} (${formatFileSize(restoreFile.size)})`
+                            : 'Sélectionner un fichier .vlkbackup…'}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".vlkbackup,application/octet-stream"
+                          className="fl-hidden-input"
+                          onChange={event => {
+                            const selected = event.currentTarget.files?.[0] ?? null;
+                            setRestoreFile(selected);
+                          }}
+                        />
+                      </label>
+                    )}
+
+                    <label htmlFor="restore-mnemonic" className="auth-input-label">
+                      <KeyRound className="w-4 h-4" aria-hidden="true" />
+                      <span>Kit de récupération (24 mots)</span>
+                    </label>
+                    <textarea
+                      id="restore-mnemonic"
+                      rows={3}
+                      value={restoreMnemonic}
+                      onChange={event => setRestoreMnemonic(event.target.value)}
+                      className="cyber-textarea mono"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Saisissez vos 24 mots séparés par des espaces…"
+                    />
+
+                    <label htmlFor="restore-passphrase" className="auth-input-label">
+                      <Lock className="w-4 h-4" aria-hidden="true" />
+                      <span>Nouvelle phrase secrète (12+ caractères)</span>
+                    </label>
+                    <div className="auth-input-shell">
+                      <span className="auth-input-icon" aria-hidden="true">
+                        <Lock className="w-4 h-4" />
+                      </span>
+                      <input
+                        id="restore-passphrase"
+                        type={showRestorePass ? 'text' : 'password'}
+                        placeholder="Définissez votre nouvelle phrase secrète"
+                        value={restorePass}
+                        onChange={e => setRestorePass(e.target.value)}
+                        className="auth-input-control"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-input-eye"
+                        onClick={() => setShowRestorePass(prev => !prev)}
+                        aria-label={showRestorePass ? 'Masquer la phrase secrète' : 'Afficher la phrase secrète'}
+                      >
+                        {showRestorePass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    <div className="auth-pass-strength" aria-live="polite">
+                      <div className="auth-pass-strength-bars" aria-hidden="true">
+                        {[1, 2, 3, 4].map(level => {
+                          const hasLen12 = inspectedPass.length >= 12;
+                          const hasLen16 = inspectedPass.length >= 16;
+                          const hasVariety =
+                            (/[a-z]/.test(inspectedPass) ? 1 : 0) +
+                            (/[A-Z]/.test(inspectedPass) ? 1 : 0) +
+                            (/\d/.test(inspectedPass) ? 1 : 0) +
+                            (/[^A-Za-z0-9]/.test(inspectedPass) ? 1 : 0);
+                          const score = !inspectedPass
+                            ? 0
+                            : !hasLen12
+                              ? 1
+                              : hasLen16 && hasVariety >= 3
+                                ? 4
+                                : hasVariety >= 3 || hasLen16
+                                  ? 3
+                                  : 2;
+                          const tone =
+                            score <= 1 ? 'is-weak' : score === 2 ? 'is-fair' : score === 3 ? 'is-good' : 'is-strong';
+                          return (
+                            <span
+                              key={level}
+                              className={`auth-pass-bar ${score >= level ? tone : ''}`}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="auth-pass-strength-meta">
+                        <span>
+                          {inspectedPass.length < 12
+                            ? `Robustesse : insuffisante (${12 - inspectedPass.length} car. restants)`
+                            : 'Robustesse : conforme'}
+                        </span>
+                        <span>{inspectedPass.length}/12+ car.</span>
+                      </div>
+                    </div>
+
+                    <label htmlFor="restore-passphrase-confirm" className="auth-input-label">
+                      <Lock className="w-4 h-4" aria-hidden="true" />
+                      <span>Confirmer la nouvelle phrase secrète</span>
+                    </label>
+                    <div className="auth-input-shell">
+                      <span className="auth-input-icon" aria-hidden="true">
+                        <Lock className="w-4 h-4" />
+                      </span>
+                      <input
+                        id="restore-passphrase-confirm"
+                        type={showRestorePassConfirm ? 'text' : 'password'}
+                        placeholder="Répétez votre phrase secrète"
+                        value={restorePassConfirm}
+                        onChange={e => setRestorePassConfirm(e.target.value)}
+                        className="auth-input-control"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-input-eye"
+                        onClick={() => setShowRestorePassConfirm(prev => !prev)}
+                        aria-label={showRestorePassConfirm ? 'Masquer la confirmation' : 'Afficher la confirmation'}
+                      >
+                        {showRestorePassConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    {restoreProgress && (
+                      <div className="fl-stream-progress-card" role="status">
+                        <div className="fl-stream-progress-head">
+                          <span>{restoreProgress.stage} ({restoreProgress.percent} %)</span>
+                        </div>
+                        <progress className="fl-stream-progress-bar" value={restoreProgress.percent} max={100} />
+                      </div>
+                    )}
+
+                    {loginError && <p className="auth-error" role="alert">{loginError}</p>}
+
+                    <button type="submit" className="auth-cta-primary" disabled={isRestoringBackup}>
+                      <span className="auth-cta-left" aria-hidden="true">
+                        <RotateCcw className="w-4 h-4" />
+                      </span>
+                      <span className="auth-cta-text">
+                        {isRestoringBackup ? 'Restauration en cours…' : 'Restaurer et déverrouiller'}
+                      </span>
+                      <span className="auth-cta-arrow" aria-hidden="true">
+                        <ArrowRight className="w-4 h-4" />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="auth-cta-secondary"
+                      disabled={isRestoringBackup}
+                      onClick={() => onAuthModeChange('login')}
+                    >
+                      <LogIn className="w-4 h-4" aria-hidden="true" />
+                      <span>Retour à la connexion</span>
+                    </button>
+                  </form>
                 </>
               ) : (
                 <>
@@ -331,6 +575,52 @@ export function AuthSplitScreen({
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+
+                    {isRegister && (
+                      <div className="auth-pass-strength" aria-live="polite">
+                        <div className="auth-pass-strength-bars" aria-hidden="true">
+                          {[1, 2, 3, 4].map(level => {
+                            const hasLen12 = loginPass.length >= 12;
+                            const hasLen16 = loginPass.length >= 16;
+                            const hasVariety =
+                              (/[a-z]/.test(loginPass) ? 1 : 0) +
+                              (/[A-Z]/.test(loginPass) ? 1 : 0) +
+                              (/\d/.test(loginPass) ? 1 : 0) +
+                              (/[^A-Za-z0-9]/.test(loginPass) ? 1 : 0);
+                            const score = !loginPass
+                              ? 0
+                              : !hasLen12
+                                ? 1
+                                : hasLen16 && hasVariety >= 3
+                                  ? 4
+                                  : hasVariety >= 3 || hasLen16
+                                    ? 3
+                                    : 2;
+                            const tone =
+                              score <= 1 ? 'is-weak' : score === 2 ? 'is-fair' : score === 3 ? 'is-good' : 'is-strong';
+                            return (
+                              <span
+                                key={level}
+                                className={`auth-pass-bar ${score >= level ? tone : ''}`}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div className="auth-pass-strength-meta">
+                          <span>
+                            {loginPass.length < 12
+                              ? `Robustesse : insuffisante (${12 - loginPass.length} car. restants)`
+                              : loginPass.length >= 16 &&
+                                  (/[a-z]/.test(loginPass) && /[A-Z]/.test(loginPass) && /\d/.test(loginPass))
+                                ? 'Robustesse : excellente'
+                                : /[A-Z]/.test(loginPass) && /\d/.test(loginPass)
+                                  ? 'Robustesse : forte'
+                                  : 'Robustesse : correcte'}
+                          </span>
+                          <span>{loginPass.length}/12+ car.</span>
+                        </div>
+                      </div>
+                    )}
 
                     {isRegister && (
                       <>
@@ -413,6 +703,15 @@ export function AuthSplitScreen({
                           <span>Créer un compte</span>
                         </>
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="fl-restore-secondary-link"
+                      onClick={() => onAuthModeChange('restore')}
+                    >
+                      <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                      <span>Restaurer une sauvegarde (.vlkbackup ou 24 mots)</span>
                     </button>
                   </form>
 

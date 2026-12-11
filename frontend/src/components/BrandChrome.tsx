@@ -63,6 +63,100 @@ export function FasoLockLogo({ inverted = false }: { inverted?: boolean }) {
   );
 }
 
+export function SecurityShieldEmblem({ className = '' }: { className?: string }) {
+  const uid = useId().replace(/:/g, '');
+  const glowId = `fl-emblem-glow-${uid}`;
+  const shieldFaceId = `fl-emblem-face-${uid}`;
+  const shieldRimId = `fl-emblem-rim-${uid}`;
+  const padlockBodyId = `fl-emblem-padlock-${uid}`;
+  const pedestalId = `fl-emblem-pedestal-${uid}`;
+
+  return (
+    <svg viewBox="0 0 240 210" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={glowId} cx="50%" cy="55%" r="50%">
+          <stop offset="0%" stopColor="#26d06b" stopOpacity="0.45" />
+          <stop offset="55%" stopColor="#f2b705" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#042412" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={shieldFaceId} x1="65" y1="22" x2="175" y2="155" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#249f57" />
+          <stop offset="48%" stopColor="#0b4f29" />
+          <stop offset="100%" stopColor="#042815" />
+        </linearGradient>
+        <linearGradient id={shieldRimId} x1="120" y1="20" x2="120" y2="156" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#a7f3c8" />
+          <stop offset="45%" stopColor="#f7cc45" />
+          <stop offset="100%" stopColor="#35c46f" />
+        </linearGradient>
+        <linearGradient id={padlockBodyId} x1="92" y1="62" x2="148" y2="122" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#e8fff1" />
+          <stop offset="55%" stopColor="#9cdab5" />
+          <stop offset="100%" stopColor="#429664" />
+        </linearGradient>
+        <linearGradient id={pedestalId} x1="54" y1="168" x2="186" y2="168" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1b5e38" />
+          <stop offset="35%" stopColor="#f2b705" />
+          <stop offset="65%" stopColor="#ffe175" />
+          <stop offset="100%" stopColor="#1b5e38" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="120" cy="112" r="92" fill={`url(#${glowId})`} />
+
+      <ellipse cx="120" cy="176" rx="76" ry="15" fill="#031b0e" stroke="#188c4a" strokeWidth="1.5" />
+      <ellipse cx="120" cy="169" rx="64" ry="12" fill="#06311a" stroke={`url(#${pedestalId})`} strokeWidth="2.4" />
+      <ellipse cx="120" cy="162" rx="46" ry="8.5" fill="#0b4626" stroke="#f7cc45" strokeWidth="1.6" />
+
+      <ellipse
+        cx="120"
+        cy="104"
+        rx="84"
+        ry="28"
+        transform="rotate(-14 120 104)"
+        stroke="#f7cc45"
+        strokeOpacity="0.72"
+        strokeWidth="1.7"
+      />
+      <ellipse
+        cx="120"
+        cy="106"
+        rx="76"
+        ry="24"
+        transform="rotate(11 120 106)"
+        stroke="#55e38e"
+        strokeOpacity="0.55"
+        strokeWidth="1.3"
+      />
+
+      <path
+        d="M120 22L173 43V93C173 125.5 149.8 148.6 120 158C90.2 148.6 67 125.5 67 93V43L120 22Z"
+        fill={`url(#${shieldFaceId})`}
+        stroke={`url(#${shieldRimId})`}
+        strokeWidth="3.2"
+      />
+      <path
+        d="M120 30L164 47.5V92C164 119.2 144.8 139.2 120 147.8C95.2 139.2 76 119.2 76 92V47.5L120 30Z"
+        fill="none"
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth="1.2"
+      />
+
+      <path
+        d="M104 82V71C104 61.6 111.2 54.5 120 54.5C128.8 54.5 136 61.6 136 71V82"
+        stroke="#e8fff1"
+        strokeWidth="6.5"
+        strokeLinecap="round"
+      />
+      <rect x="94" y="80" width="52" height="42" rx="10" fill={`url(#${padlockBodyId})`} stroke="#ffffff" strokeWidth="1.4" />
+      <path
+        d="M120 93C123.3 93 126 95.7 126 99C126 101.3 124.7 103.3 122.8 104.3L124.2 112.5H115.8L117.2 104.3C115.3 103.3 114 101.3 114 99C114 95.7 116.7 93 120 93Z"
+        fill="#042614"
+      />
+    </svg>
+  );
+}
+
 export function AppFooter() {
   return (
     <footer className="pro-footer faso-footer" id="contact">

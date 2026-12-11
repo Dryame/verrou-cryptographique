@@ -10,14 +10,32 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
 
 
+def _parse_cors_origins() -> list[str]:
+    raw_origins = os.getenv("CORS_ORIGINS", "").strip()
+    if raw_origins:
+        origins = [
+            origin.strip().rstrip("/")
+            for origin in raw_origins.split(",")
+            if origin.strip() and origin.strip() != "*"
+        ]
+        if origins:
+            return origins
+
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")
+    if frontend_url and frontend_url != "*":
+        return [frontend_url]
+    return ["http://localhost:5173"]
+
+
 def setup_security(app: FastAPI):
-    FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+    allow_origins = _parse_cors_origins()
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[FRONTEND_URL],
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["*"],
+        allow_origins=allow_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept"],
+        expose_headers=["X-Registry-Signature"],
     )
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -32,6 +50,9 @@ def setup_security(app: FastAPI):
             "max-age=31536000; includeSubDomains"
         )
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
         response.headers["Permissions-Policy"] = (
             "geolocation=(), microphone=(), camera=()"
         )

@@ -1,8 +1,21 @@
 import { getSodium } from './sodium';
-import type { ProfilLocal } from './cryptoService';
+import {
+  computeRecoveryCodeChecksumHex,
+  sanitizeDisplayName,
+  type ProfilLocal
+} from './cryptoService';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/';
-const LOCAL_REGISTRY_STORAGE_KEY = 'verrou_local_registry_v1';
+const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_RESPONSE_BYTES = 16 * 1024;
+const HEX_8_REGEX = /^[0-9a-f]{8}$/i;
+const HEX_32_REGEX = /^[0-9a-f]{32}$/i;
+const HEX_64_REGEX = /^[0-9a-f]{64}$/i;
+const HEX_128_REGEX = /^[0-9a-f]{128}$/i;
+
+export interface RegistryVerificationOptions {
+  apiBaseUrl?: string;
+  registryPubKeyHex?: string;
+}
 
 interface ContactKeys {
   empreinte: string;
@@ -10,20 +23,34 @@ interface ContactKeys {
   clePubSignature: Uint8Array;
 }
 
-interface LocalRegistryRecord {
-  prenom: string;
-  empreinte: string;
-  cle_pub_chiffrement_hex: string;
-  cle_pub_signature_hex: string;
-  cle_pub_revoquation_hex: string;
-  statut: 'active' | 'revoquee';
+export function getApiBaseUrl(override?: string): string {
+  return (override ?? import.meta.env.VITE_API_BASE_URL ?? '').trim();
 }
 
-function apiUrl(path: string): string {
-  if (!API_BASE_URL) {
+export function isRegistryConfigured(override?: string): boolean {
+  return Boolean(getApiBaseUrl(override));
+}
+
+export function getPinnedRegistryPubKeyHex(override?: string): string {
+  const raw = (override ?? import.meta.env.VITE_REGISTRY_PUBKEY_HEX ?? '').trim().toLowerCase();
+  if (!HEX_64_REGEX.test(raw)) {
+    throw new Error(
+      'Clé publique épinglée du registre absente ou invalide (VITE_REGISTRY_PUBKEY_HEX).'
+    );
+  }
+  return raw;
+}
+
+export function apiUrl(pathWithQuery: string, overrideBaseUrl?: string): string {
+  const configuredBase = getApiBaseUrl(overrideBaseUrl);
+  if (!configuredBase) {
     throw new Error('Le registre de sécurité n’est pas configuré pour cette application.');
   }
-  const baseUrl = new URL(API_BASE_URL, window.location.origin);
+  const origin =
+    typeof globalThis.location !== 'undefined' && globalThis.location?.origin
+      ? globalThis.location.origin
+      : 'http://localhost';
+  const baseUrl = new URL(configuredBase, origin);
   if (
     baseUrl.protocol !== 'https:' &&
     baseUrl.hostname !== 'localhost' &&
@@ -31,136 +58,148 @@ function apiUrl(path: string): string {
   ) {
     throw new Error('Le registre doit être servi en HTTPS en dehors du développement local.');
   }
-  return `${baseUrl.toString().replace(/\/+$/, '')}${path}`;
+  return `${baseUrl.toString().replace(/\/+$/, '')}${pathWithQuery}`;
 }
 
-function shouldUseLocalRegistryFallback(response: Response): boolean {
-  if (API_BASE_URL !== '/') {
-    return false;
-  }
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  const isJson = contentType.includes('application/json');
-  if (isJson) {
-    return false;
-  }
-  return (
-    response.ok ||
-    response.status === 404 ||
-    response.status === 405 ||
-    response.status === 500 ||
-    response.status === 501 ||
-    response.status === 502 ||
-    response.status === 503 ||
-    response.status === 504
-  );
-}
-
-function readLocalRegistry(): Record<string, LocalRegistryRecord> {
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  networkErrorMessage: string,
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const raw = window.localStorage.getItem(LOCAL_REGISTRY_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalRegistry(records: Record<string, LocalRegistryRecord>): void {
-  try {
-    window.localStorage.setItem(LOCAL_REGISTRY_STORAGE_KEY, JSON.stringify(records));
-  } catch {
-    // Ignorer si le stockage local est restreint
-  }
-}
-
-async function enregistrerIdentiteLocal(
-  profil: ProfilLocal,
-  clePubRevoquationHex: string
-): Promise<void> {
-  const sodium = await getSodium();
-  const clePubChiffHex = sodium.to_hex(profil.clePubChiffrement);
-  const clePubSigHex = sodium.to_hex(profil.clePubSignature);
-  const empreinte = profil.empreinte.toLowerCase();
-  const registry = readLocalRegistry();
-  const existing = registry[empreinte];
-
-  if (existing) {
-    if (existing.statut === 'revoquee') {
-      throw new Error('Cette identité a été révoquée. Créez un nouveau profil.');
+    return await fetch(url, {
+      ...init,
+      credentials: 'omit',
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('Délai d’attente dépassé lors de la communication avec le registre.');
     }
-    if (
-      existing.cle_pub_chiffrement_hex &&
-      (existing.cle_pub_chiffrement_hex !== clePubChiffHex ||
-        existing.cle_pub_signature_hex !== clePubSigHex)
-    ) {
-      throw new Error('Cette empreinte est déjà associée à d’autres clés.');
+    throw new Error(networkErrorMessage);
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
+}
+
+async function readLimitedText(
+  response: Response,
+  maxBytes = MAX_RESPONSE_BYTES
+): Promise<string> {
+  const declaredLength = response.headers.get('content-length');
+  if (declaredLength !== null) {
+    const parsedLength = Number(declaredLength);
+    if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+      throw new Error('La réponse du registre dépasse la taille maximale autorisée.');
     }
   }
 
-  registry[empreinte] = {
-    prenom: profil.prenom,
-    empreinte,
-    cle_pub_chiffrement_hex: clePubChiffHex,
-    cle_pub_signature_hex: clePubSigHex,
-    cle_pub_revoquation_hex: clePubRevoquationHex,
-    statut: 'active'
-  };
-  writeLocalRegistry(registry);
-}
-
-async function verifierIdentiteActiveLocal(contact: ContactKeys): Promise<void> {
-  const sodium = await getSodium();
-  const empreinte = contact.empreinte.toLowerCase();
-  const registry = readLocalRegistry();
-  const record = registry[empreinte];
-  if (!record) {
-    return;
-  }
-  if (record.statut !== 'active') {
-    throw new Error('Cette identité est absente ou révoquée dans le registre.');
-  }
-  if (
-    record.cle_pub_chiffrement_hex &&
-    (record.cle_pub_chiffrement_hex !== sodium.to_hex(contact.clePubChiffrement) ||
-      record.cle_pub_signature_hex !== sodium.to_hex(contact.clePubSignature))
-  ) {
-    throw new Error('Les clés du contact ne correspondent pas au registre de confiance.');
-  }
-}
-
-function revoquerIdentiteLocal(
-  empreinte: string,
-  clePubRevoquationHex: string
-): string {
-  const normalized = empreinte.toLowerCase();
-  const registry = readLocalRegistry();
-  const existing = registry[normalized];
-  if (existing && existing.statut === 'revoquee') {
-    throw new Error('Cette identité est déjà révoquée.');
-  }
-  if (
-    existing &&
-    existing.cle_pub_revoquation_hex &&
-    existing.cle_pub_revoquation_hex !== clePubRevoquationHex
-  ) {
-    throw new Error('Signature de révocation invalide.');
-  }
-  registry[normalized] = {
-    prenom: existing?.prenom || '',
-    empreinte: normalized,
-    cle_pub_chiffrement_hex: existing?.cle_pub_chiffrement_hex || '',
-    cle_pub_signature_hex: existing?.cle_pub_signature_hex || '',
-    cle_pub_revoquation_hex: clePubRevoquationHex,
-    statut: 'revoquee'
-  };
-  writeLocalRegistry(registry);
-  return normalized;
-}
-
-async function messageErreur(response: Response, fallback: string): Promise<string> {
-  try {
+  if (!response.body) {
     const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      throw new Error('La réponse du registre dépasse la taille maximale autorisée.');
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('La réponse du registre dépasse la taille maximale autorisée.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
+
+export async function parseAndVerifySignedResponse(
+  response: Response,
+  expectedPath: string,
+  expectedNonce: string,
+  pinnedPubKeyHex: string,
+  maxBytes = MAX_RESPONSE_BYTES
+): Promise<Record<string, unknown>> {
+  const rawBody = await readLimitedText(response, maxBytes);
+  const sigHex = (response.headers.get('x-registry-signature') ?? '').trim();
+  if (!HEX_128_REGEX.test(sigHex)) {
+    throw new Error(
+      'Réponse du registre non signée ou signature manquante (rejet par sécurité).'
+    );
+  }
+
+  const sodium = await getSodium();
+  const pinnedPubKey = sodium.from_hex(pinnedPubKeyHex);
+  const canonicalMessage = sodium.from_string(
+    `VERROU-REGISTRY-RESP-V1\n${expectedPath}\n${response.status}\n${rawBody}`
+  );
+
+  let validSig = false;
+  try {
+    validSig = sodium.crypto_sign_verify_detached(
+      sodium.from_hex(sigHex),
+      canonicalMessage,
+      pinnedPubKey
+    );
+  } catch {
+    validSig = false;
+  }
+
+  if (!validSig) {
+    throw new Error(
+      'ALERTE : signature Ed25519 du registre invalide ou réponse falsifiée.'
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    throw new Error('La réponse signée du registre n’est pas un JSON valide.');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('La réponse signée du registre a une structure invalide.');
+  }
+
+  const rec = parsed as Record<string, unknown>;
+  if (typeof rec.nonce !== 'string' || rec.nonce.toLowerCase() !== expectedNonce.toLowerCase()) {
+    throw new Error('Nonce absent ou discordant dans la réponse du registre (rejeu suspecté).');
+  }
+  if (typeof rec.server_ts !== 'number' || !Number.isFinite(rec.server_ts)) {
+    throw new Error('Horodatage serveur invalide dans la réponse signée du registre.');
+  }
+
+  return rec;
+}
+
+export async function extractUnsignedErrorMessage(
+  response: Response,
+  fallback: string
+): Promise<string> {
+  try {
+    const text = await readLimitedText(response);
     const body = JSON.parse(text);
     if (body && typeof body === 'object') {
       if ('detail' in body) {
@@ -185,152 +224,273 @@ async function messageErreur(response: Response, fallback: string): Promise<stri
       }
     }
   } catch {
-    // Si le serveur renvoie du HTML ou du texte brut, on ignore
+    // Ignore non-JSON error bodies
   }
   return fallback;
 }
 
-export async function enregistrerIdentite(profil: ProfilLocal): Promise<void> {
+export async function enregistrerIdentite(
+  profil: ProfilLocal,
+  options?: RegistryVerificationOptions
+): Promise<void> {
+  const pinnedPubKeyHex = getPinnedRegistryPubKeyHex(options?.registryPubKeyHex);
   const sodium = await getSodium();
+  const empreinte = profil.empreinte.toLowerCase();
+  const clePubChiffrementHex = sodium.to_hex(profil.clePubChiffrement);
+  const clePubSignatureHex = sodium.to_hex(profil.clePubSignature);
   const clePubRevoquationHex = sodium.to_hex(profil.clePubRevoquation);
+  const prenomClean = sanitizeDisplayName(profil.prenom);
+  if (!prenomClean) {
+    throw new Error('Le prénom est invalide pour l’enregistrement au registre.');
+  }
+  const prenomHex = sodium.to_hex(sodium.from_string(prenomClean));
+  const nonce = sodium.to_hex(sodium.randombytes_buf(16));
+  const ts = Math.floor(Date.now() / 1000);
+
   const message = sodium.from_string(
-    `VERROU-REGISTER-V1\n${profil.empreinte}\n${clePubRevoquationHex}`
+    `VERROU-REGISTER-V2\n${empreinte}\n${prenomHex}\n${clePubChiffrementHex}\n${clePubSignatureHex}\n${clePubRevoquationHex}\n${nonce}\n${ts}`
   );
   const signature = sodium.crypto_sign_detached(message, profil.clePriveeSignature);
   const payload = {
-    prenom: profil.prenom,
-    sel_derivation_hex: sodium.to_hex(sodium.randombytes_buf(sodium.crypto_pwhash_SALTBYTES)),
-    cle_pub_chiffrement_hex: sodium.to_hex(profil.clePubChiffrement),
-    cle_pub_signature_hex: sodium.to_hex(profil.clePubSignature),
+    prenom: prenomClean,
+    cle_pub_chiffrement_hex: clePubChiffrementHex,
+    cle_pub_signature_hex: clePubSignatureHex,
     cle_pub_revoquation_hex: clePubRevoquationHex,
-    empreinte: profil.empreinte,
+    empreinte,
+    nonce,
+    ts,
     signature_enregistrement_hex: sodium.to_hex(signature)
   };
 
-  let response: Response;
-  try {
-    response = await fetch(apiUrl('/api/v1/profils'), {
+  const path = '/api/v1/profils';
+  const response = await fetchWithTimeout(
+    apiUrl(path, options?.apiBaseUrl),
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      credentials: 'omit'
-    });
-  } catch {
-    if (API_BASE_URL === '/') {
-      await enregistrerIdentiteLocal(profil, clePubRevoquationHex);
-      return;
-    }
-    throw new Error('Impossible de joindre le registre de sécurité.');
-  }
-
-  if (shouldUseLocalRegistryFallback(response)) {
-    await enregistrerIdentiteLocal(profil, clePubRevoquationHex);
-    return;
-  }
+      body: JSON.stringify(payload)
+    },
+    'Impossible de joindre le registre de sécurité.'
+  );
 
   if (!response.ok) {
-    throw new Error(await messageErreur(response, 'Impossible d’enregistrer l’identité dans le registre.'));
+    throw new Error(
+      await extractUnsignedErrorMessage(
+        response,
+        'Impossible d’enregistrer l’identité dans le registre.'
+      )
+    );
+  }
+
+  const verifiedBody = await parseAndVerifySignedResponse(
+    response,
+    path,
+    nonce,
+    pinnedPubKeyHex
+  );
+  if (verifiedBody.statut === 'revoquee') {
+    throw new Error('Cette empreinte est révoquée dans le registre.');
   }
 }
 
-export async function verifierIdentiteActive(contact: ContactKeys): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(apiUrl(`/api/v1/annuaire/${encodeURIComponent(contact.empreinte)}`), {
-      credentials: 'omit'
-    });
-  } catch {
-    if (API_BASE_URL === '/') {
-      await verifierIdentiteActiveLocal(contact);
-      return;
-    }
-    throw new Error('Impossible de vérifier le statut de cette identité.');
-  }
-
-  if (shouldUseLocalRegistryFallback(response)) {
-    await verifierIdentiteActiveLocal(contact);
-    return;
-  }
-
-  if (!response.ok) {
-    if (response.status === 404) {
-      throw new Error('Cette identité est absente ou révoquée dans le registre.');
-    }
-    throw new Error(await messageErreur(response, 'Impossible de vérifier le statut de cette identité.'));
-  }
-
-  let registryContact: unknown;
-  try {
-    const text = await response.text();
-    registryContact = JSON.parse(text);
-  } catch {
-    if (API_BASE_URL === '/') {
-      await verifierIdentiteActiveLocal(contact);
-      return;
-    }
-    throw new Error('La réponse du serveur est invalide (format non JSON).');
+export async function verifierIdentiteActive(
+  contact: ContactKeys,
+  options?: RegistryVerificationOptions
+): Promise<void> {
+  const pinnedPubKeyHex = getPinnedRegistryPubKeyHex(options?.registryPubKeyHex);
+  const expectedFingerprint = contact.empreinte.trim().toLowerCase();
+  if (!HEX_64_REGEX.test(expectedFingerprint)) {
+    throw new Error('Empreinte de contact invalide.');
   }
 
   const sodium = await getSodium();
-  const rec = registryContact as Record<string, unknown>;
+  const nonce = sodium.to_hex(sodium.randombytes_buf(16));
+  if (!HEX_32_REGEX.test(nonce)) {
+    throw new Error('Génération du nonce de vérification impossible.');
+  }
+
+  const path = `/api/v1/annuaire/${encodeURIComponent(expectedFingerprint)}`;
+  const response = await fetchWithTimeout(
+    apiUrl(`${path}?nonce=${nonce}`, options?.apiBaseUrl),
+    { method: 'GET' },
+    'Impossible de vérifier le statut de cette identité.'
+  );
+
+  // Vérification obligatoire de la signature serveur même sur 404 ou réponse révoquée
+  const rec = await parseAndVerifySignedResponse(
+    response,
+    path,
+    nonce,
+    pinnedPubKeyHex
+  );
+
+  if (response.status === 404 || rec.statut === 'introuvable') {
+    throw new Error('Cette identité est absente du registre de confiance (404 signé).');
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      typeof rec.detail === 'string' && rec.detail
+        ? rec.detail
+        : 'Impossible de vérifier le statut de cette identité.'
+    );
+  }
+
+  if (rec.statut === 'revoquee') {
+    throw new Error('ALERTE : cette identité a été révoquée dans le registre signé.');
+  }
+
   if (
-    !rec ||
-    typeof rec !== 'object' ||
     typeof rec.empreinte !== 'string' ||
     typeof rec.cle_pub_chiffrement_hex !== 'string' ||
     typeof rec.cle_pub_signature_hex !== 'string' ||
     rec.statut !== 'active' ||
-    rec.empreinte !== contact.empreinte ||
-    rec.cle_pub_chiffrement_hex !== sodium.to_hex(contact.clePubChiffrement) ||
-    rec.cle_pub_signature_hex !== sodium.to_hex(contact.clePubSignature)
+    rec.empreinte.toLowerCase() !== expectedFingerprint ||
+    rec.cle_pub_chiffrement_hex.toLowerCase() !== sodium.to_hex(contact.clePubChiffrement) ||
+    rec.cle_pub_signature_hex.toLowerCase() !== sodium.to_hex(contact.clePubSignature)
   ) {
     throw new Error('Les clés du contact ne correspondent pas au registre de confiance.');
   }
 }
 
-export async function revoquerIdentite(codeRecuperation: string): Promise<string> {
-  const [prefix, empreinte, seedHex, extra] = codeRecuperation.trim().split(':');
-  if (
-    prefix !== 'VLK-RECOVERY-V1' ||
-    typeof empreinte !== 'string' ||
-    typeof seedHex !== 'string' ||
-    !/^[0-9a-f]{64}$/i.test(empreinte) ||
-    !/^[0-9a-f]{64}$/i.test(seedHex) ||
-    extra !== undefined
-  ) {
-    throw new Error('Le code de récupération est incomplet ou invalide.');
-  }
+export type SelfRegistryStatus = 'ok' | 'revoked' | 'mismatch_or_missing' | 'offline';
 
-  const sodium = await getSodium();
-  const cleRevoquation = sodium.crypto_sign_seed_keypair(sodium.from_hex(seedHex));
-  const clePubRevoquationHex = sodium.to_hex(cleRevoquation.publicKey);
-  const message = sodium.from_string(`VERROU-REVOKE-V1\n${empreinte.toLowerCase()}`);
-  const signature = sodium.crypto_sign_detached(message, cleRevoquation.privateKey);
+export interface SelfRegistryCheckResult {
+  status: SelfRegistryStatus;
+  message?: string;
+}
 
-  let response: Response;
+export async function verifierPropreIdentiteRegistre(
+  profil: Pick<ProfilLocal, 'empreinte' | 'clePubChiffrement' | 'clePubSignature'>,
+  options?: RegistryVerificationOptions
+): Promise<SelfRegistryCheckResult> {
   try {
-    response = await fetch(
-      apiUrl(`/api/v1/annuaire/${encodeURIComponent(empreinte.toLowerCase())}/revoquer`),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ signature_hex: sodium.to_hex(signature) }),
-        credentials: 'omit'
-      }
-    );
-  } catch {
-    if (API_BASE_URL === '/') {
-      return revoquerIdentiteLocal(empreinte, clePubRevoquationHex);
+    await verifierIdentiteActive(profil, options);
+    return { status: 'ok' };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : '';
+    if (msg.includes('révoquée')) {
+      return {
+        status: 'revoked',
+        message: 'ALERTE CRITIQUE : votre propre identité est marquée comme révoquée dans le registre.'
+      };
     }
-    throw new Error('Impossible de joindre le registre pour révoquer cette identité.');
+    if (
+      msg.includes('absente du registre') ||
+      msg.includes('ne correspondent pas') ||
+      msg.includes('signature Ed25519 du registre invalide') ||
+      msg.includes('Nonce absent')
+    ) {
+      return {
+        status: 'mismatch_or_missing',
+        message: `ALERTE REGISTRE : ${msg}`
+      };
+    }
+    return { status: 'offline' };
+  }
+}
+
+export function parseAndValidateRecoveryCode(
+  codeRecuperation: string,
+  sodium: Awaited<ReturnType<typeof getSodium>>
+): { version: 1 | 2; empreinte: string; seedHex: string } {
+  const parts = codeRecuperation.trim().split(':');
+  const [prefix, empreinte, seedHex, checksumOrExtra, ...rest] = parts;
+
+  if (prefix === 'VLK-RECOVERY-V2') {
+    if (
+      rest.length > 0 ||
+      typeof empreinte !== 'string' ||
+      typeof seedHex !== 'string' ||
+      typeof checksumOrExtra !== 'string' ||
+      !HEX_64_REGEX.test(empreinte) ||
+      !HEX_64_REGEX.test(seedHex) ||
+      !HEX_8_REGEX.test(checksumOrExtra)
+    ) {
+      throw new Error('Le code de récupération V2 est incomplet ou invalide.');
+    }
+    const expectedChecksum = computeRecoveryCodeChecksumHex(empreinte, seedHex, sodium);
+    if (!sodium.memcmp(sodium.from_hex(expectedChecksum), sodium.from_hex(checksumOrExtra.toLowerCase()))) {
+      throw new Error('Erreur de saisie dans le code de révocation (somme de contrôle invalide).');
+    }
+    return {
+      version: 2,
+      empreinte: empreinte.toLowerCase(),
+      seedHex: seedHex.toLowerCase()
+    };
   }
 
-  if (shouldUseLocalRegistryFallback(response)) {
-    return revoquerIdentiteLocal(empreinte, clePubRevoquationHex);
+  if (prefix === 'VLK-RECOVERY-V1') {
+    if (
+      checksumOrExtra !== undefined ||
+      typeof empreinte !== 'string' ||
+      typeof seedHex !== 'string' ||
+      !HEX_64_REGEX.test(empreinte) ||
+      !HEX_64_REGEX.test(seedHex)
+    ) {
+      throw new Error('Le code de récupération est incomplet ou invalide.');
+    }
+    return {
+      version: 1,
+      empreinte: empreinte.toLowerCase(),
+      seedHex: seedHex.toLowerCase()
+    };
+  }
+
+  throw new Error('Le code de récupération est incomplet ou invalide.');
+}
+
+export async function revoquerIdentite(
+  codeRecuperation: string,
+  options?: RegistryVerificationOptions
+): Promise<string> {
+  const pinnedPubKeyHex = getPinnedRegistryPubKeyHex(options?.registryPubKeyHex);
+  const sodium = await getSodium();
+  const parsed = parseAndValidateRecoveryCode(codeRecuperation, sodium);
+  const normalizedFingerprint = parsed.empreinte;
+  const cleRevoquation = sodium.crypto_sign_seed_keypair(sodium.from_hex(parsed.seedHex));
+  const nonce = sodium.to_hex(sodium.randombytes_buf(16));
+  const ts = Math.floor(Date.now() / 1000);
+  const message = sodium.from_string(
+    `VERROU-REVOKE-V2\n${normalizedFingerprint}\n${nonce}\n${ts}`
+  );
+  const signature = sodium.crypto_sign_detached(message, cleRevoquation.privateKey);
+  sodium.memzero(cleRevoquation.privateKey);
+
+  const path = `/api/v1/annuaire/${encodeURIComponent(normalizedFingerprint)}/revoquer`;
+  const response = await fetchWithTimeout(
+    apiUrl(path, options?.apiBaseUrl),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nonce,
+        ts,
+        signature_hex: sodium.to_hex(signature)
+      })
+    },
+    'Impossible de joindre le registre pour révoquer cette identité.'
+  );
+
+  if (response.status === 404) {
+    await parseAndVerifySignedResponse(response, path, nonce, pinnedPubKeyHex);
+    throw new Error('Profil introuvable dans le registre.');
   }
 
   if (!response.ok) {
-    throw new Error(await messageErreur(response, 'La révocation de cette identité a échoué.'));
+    throw new Error(
+      await extractUnsignedErrorMessage(response, 'La révocation de cette identité a échoué.')
+    );
   }
-  return empreinte.toLowerCase();
+
+  const verified = await parseAndVerifySignedResponse(
+    response,
+    path,
+    nonce,
+    pinnedPubKeyHex
+  );
+  if (verified.statut !== 'revoquee') {
+    throw new Error('Confirmation de révocation invalide reçue du registre.');
+  }
+  return normalizedFingerprint;
 }

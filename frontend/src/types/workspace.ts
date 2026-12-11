@@ -5,6 +5,8 @@ export interface Contact {
   clePubSignature: Uint8Array;
   empreinte: string;
   sasCode: string;
+  verifiedOutOfBand?: boolean;
+  verifiedAt?: string;
 }
 
 export interface FichierPrevisualisable {
@@ -12,7 +14,6 @@ export interface FichierPrevisualisable {
   mimeType: string;
   sizeBytes: number;
   url: string;
-  dataUrl: string;
   textContent?: string;
 }
 

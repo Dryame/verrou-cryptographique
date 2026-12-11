@@ -2,15 +2,29 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { buildContentSecurityPolicy } from './src/security/csp';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const buildCsp = buildContentSecurityPolicy({
+    apiBaseUrl: env.VITE_API_BASE_URL,
+    includeFrameAncestors: false
+  });
+
   return {
-    base: '/verrou-cryptographique/',
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-strict-csp-meta',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          const metaTag = `    <meta http-equiv="Content-Security-Policy" content="${buildCsp.replace(/"/g, '&quot;')}" />\n`;
+          return html.replace('</head>', `${metaTag}  </head>`);
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -21,7 +35,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/verrou-cryptographique/',
+          id: '/',
           name: 'FASOLOCK — Souveraineté numérique',
           short_name: 'FASOLOCK',
           description:
@@ -29,8 +43,8 @@ export default defineConfig(() => {
           theme_color: '#064e2b',
           background_color: '#f5f7f6',
           display: 'standalone',
-          start_url: '/verrou-cryptographique/',
-          scope: '/verrou-cryptographique/',
+          start_url: '/',
+          scope: '/',
           orientation: 'any',
           icons: [
             {
@@ -54,7 +68,7 @@ export default defineConfig(() => {
           ],
           file_handlers: [
             {
-              action: '/verrou-cryptographique/',
+              action: '/',
               accept: {
                 'application/vnd.fasolock.vlk': ['.vlk'],
                 'text/plain': ['.vlk'],
@@ -63,32 +77,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,woff2,woff}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'StaleWhileRevalidate',
-              options: {
-                cacheName: 'google-fonts-stylesheets',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-static',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,
@@ -109,7 +99,7 @@ export default defineConfig(() => {
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
         },
       },
@@ -118,6 +108,9 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+    },
+    worker: {
+      format: 'es' as const,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

@@ -75,8 +75,9 @@ export function EncryptionPreviewStudio({
   autoArchiveOnEncrypt
 }: EncryptionPreviewStudioProps) {
   const hasCipher = Boolean(cipherOutput);
+  const isBinarySentinel = cipherOutput.startsWith('VLK3-BINARY:');
   const hasDraft = Boolean(draftMessage.trim() || attachedFile);
-  const oneClickReadUrl = !isFileEnvelope && hasCipher ? createOpenMessageUrl(cipherOutput) : null;
+  const oneClickReadUrl = !isFileEnvelope && hasCipher && !isBinarySentinel ? createOpenMessageUrl(cipherOutput) : null;
 
   return (
     <aside className="ws-tab-card ws-encrypt-panel" aria-label="Aperçu du chiffrement">
@@ -104,7 +105,9 @@ export function EncryptionPreviewStudio({
               <span>De : <strong>{senderName}</strong></span>
               <ChevronRight className="w-3.5 h-3.5 ws-chev-muted" aria-hidden="true" />
               <span>À : <strong>{recipientName || 'Destinataire'}</strong></span>
-              <span className="fl-sealed-len">{cipherOutput.length} car.</span>
+              <span className="fl-sealed-len">
+                {isBinarySentinel ? 'Flux VLK3' : `${cipherOutput.length} car.`}
+              </span>
             </div>
 
             {encryptedAttachment && isFileEnvelope && (
@@ -117,8 +120,8 @@ export function EncryptionPreviewStudio({
             <UnifiedShareBar
               primaryUrl={oneClickReadUrl}
               primaryLabel="Copier le lien de lecture"
-              secondaryCopyText={cipherOutput}
-              secondaryCopyLabel="Copier le bloc chiffré"
+              secondaryCopyText={!isBinarySentinel ? cipherOutput : undefined}
+              secondaryCopyLabel={!isBinarySentinel ? 'Copier le bloc chiffré' : undefined}
               downloadAttachment={
                 encryptedAttachment
                   ? { url: encryptedAttachment.url, filename: `${encryptedAttachment.name}.vlk` }
@@ -131,16 +134,18 @@ export function EncryptionPreviewStudio({
                   ? 'Téléchargez ou partagez le fichier .vlk puis joignez-le dans votre messagerie.'
                   : undefined
               }
-              defaultAdvancedOpen={showCiphertext}
+              defaultAdvancedOpen={showCiphertext && !isBinarySentinel}
               advancedActions={
-                <button
-                  type="button"
-                  onClick={onToggleCiphertext}
-                  className="fl-share-chip"
-                >
-                  {showCiphertext ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
-                  <span>{showCiphertext ? 'Masquer le contenu technique' : 'Voir le contenu technique'}</span>
-                </button>
+                !isBinarySentinel ? (
+                  <button
+                    type="button"
+                    onClick={onToggleCiphertext}
+                    className="fl-share-chip"
+                  >
+                    {showCiphertext ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                    <span>{showCiphertext ? 'Masquer le contenu technique' : 'Voir le contenu technique'}</span>
+                  </button>
+                ) : undefined
               }
               copied={copied}
               onCopy={onCopy}
@@ -219,25 +224,13 @@ export function EncryptionPreviewStudio({
                     </div>
                   )}
 
-                  {attachedKind === 'pdf' && attachedPreviewUrl && (
-                    <object
-                      data={attachedPreviewUrl}
-                      type="application/pdf"
-                      className="ws-preview-sheet-pdf"
-                      aria-label={`Aperçu PDF de ${attachedFile.name}`}
-                    >
-                      <embed src={attachedPreviewUrl} type="application/pdf" className="ws-preview-sheet-pdf" />
-                      <p className="ws-preview-sheet-note">Document PDF prêt pour le scellement.</p>
-                    </object>
-                  )}
-
                   {attachedKind === 'text' && attachedTextContent && (
                     <pre className="ws-preview-sheet-text">{attachedTextContent.slice(0, 4000)}</pre>
                   )}
 
-                  {attachedKind === 'document' && (
+                  {(attachedKind === 'document' || attachedKind === 'pdf') && (
                     <p className="ws-preview-sheet-note">
-                      Document bureautique prêt à être scellé et déchiffré par le destinataire.
+                      Document prêt à être scellé et téléchargé de façon sécurisée par le destinataire.
                     </p>
                   )}
                 </div>

@@ -6,14 +6,19 @@ import {
   Check,
   ChevronRight,
   Clock,
+  CloudUpload,
   Copy,
+  Database,
+  Download,
   Eye,
   EyeOff,
   FileText,
+  HardDrive,
   KeyRound,
   Lock,
   LogOut,
   QrCode,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sliders,
@@ -21,12 +26,15 @@ import {
   User
 } from 'lucide-react';
 import type { ProfilLocal } from '../crypto/cryptoService';
+import type { NonSecretBackupProfileMeta } from '../crypto/recoveryKit';
+import type { StorageDiagnosticsSnapshot } from '../crypto/vaultDatabaseV2';
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   type SettingsSectionId,
   type WorkspaceUserSettings
 } from '../data/settingsStore';
 import type { Contact } from '../types/workspace';
+import { formatFileSize } from '../utils/filePreview';
 import { UnifiedShareBar } from './BrandChrome';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -51,6 +59,11 @@ const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     id: 'preferences',
     title: 'Coffre & Affichage',
     subtitle: 'Archivage, aperçu et confort'
+  },
+  {
+    id: 'stockage',
+    title: 'État du stockage',
+    subtitle: 'Persistance, coffre v2 et diagnostic'
   }
 ];
 
@@ -62,6 +75,8 @@ function renderSectionIcon(id: SettingsSectionId) {
       return <ShieldCheck className="w-4 h-4" aria-hidden="true" />;
     case 'preferences':
       return <Sliders className="w-4 h-4" aria-hidden="true" />;
+    case 'stockage':
+      return <HardDrive className="w-4 h-4" aria-hidden="true" />;
   }
 }
 
@@ -119,6 +134,18 @@ interface SettingsPanelProps {
   onUpdateSettings: (patch: Partial<WorkspaceUserSettings>) => void;
   contacts: Contact[];
   onLockNow: () => void;
+  storageDiagnostics: StorageDiagnosticsSnapshot | null;
+  onRefreshStorageDiagnostics: () => Promise<void>;
+  onRequestStoragePersist: () => Promise<void>;
+  backupMeta: NonSecretBackupProfileMeta | null;
+  isBackupBusy: boolean;
+  backupNotice: string;
+  backupError: string;
+  onGenerateKit: () => Promise<void>;
+  onRequestExportVlkBackup: () => void;
+  onRequestUploadRemoteBackup: () => void;
+  onVerifyKitDryRun: (mnemonic: string) => Promise<{ valid: boolean; message: string }>;
+  onOpenRotationModal: () => void;
 }
 
 export function SettingsPanel({
@@ -142,11 +169,28 @@ export function SettingsPanel({
   settings,
   onUpdateSettings,
   contacts,
-  onLockNow
+  onLockNow,
+  storageDiagnostics,
+  onRefreshStorageDiagnostics,
+  onRequestStoragePersist,
+  backupMeta,
+  isBackupBusy,
+  backupNotice,
+  backupError,
+  onGenerateKit,
+  onRequestExportVlkBackup,
+  onRequestUploadRemoteBackup,
+  onVerifyKitDryRun,
+  onOpenRotationModal
 }: SettingsPanelProps) {
   const [showPublicKey, setShowPublicKey] = useState(false);
   const [showFingerprintDetails, setShowFingerprintDetails] = useState(false);
   const [resetNotice, setResetNotice] = useState('');
+  const [isRefreshingStorage, setIsRefreshingStorage] = useState(false);
+  const [showDryRun, setShowDryRun] = useState(false);
+  const [dryRunInput, setDryRunInput] = useState('');
+  const [dryRunResult, setDryRunResult] = useState<{ valid: boolean; message: string } | null>(null);
+  const [isCheckingDryRun, setIsCheckingDryRun] = useState(false);
 
   const blockedSet = new Set(settings.blockedContactFingerprints);
   const blockedContacts = contacts.filter(contact => blockedSet.has(contact.empreinte));
@@ -273,7 +317,7 @@ export function SettingsPanel({
                         ref={profilePhotoInput}
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif"
-                        style={{ display: 'none' }}
+                        className="fl-hidden-input"
                         onChange={onProfilePhotoChange}
                       />
                     </div>
@@ -329,6 +373,15 @@ export function SettingsPanel({
                   <option value={30}>30 minutes</option>
                 </select>
               </div>
+
+              <SettingsToggleRow
+                id="setting-autolock-hidden"
+                icon={<Lock className="w-4 h-4" />}
+                title="Verrouillage si onglet masqué"
+                description="Verrouille automatiquement la session si l’onglet reste caché ou réduit."
+                checked={settings.autoLockOnHidden}
+                onToggle={value => onUpdateSettings({ autoLockOnHidden: value })}
+              />
 
               <div className="ws-setting-line">
                 <span className="ws-setting-row-icon" aria-hidden="true">
@@ -436,6 +489,132 @@ export function SettingsPanel({
                   </div>
                 </div>
               )}
+
+              <div className="ws-setting-line is-column">
+                <div className="ws-setting-row-head">
+                  <span className="ws-setting-row-icon" aria-hidden="true">
+                    <Download className="w-4 h-4" />
+                  </span>
+                  <div className="ws-setting-copy">
+                    <strong>Sauvegarde complète, kit 24 mots &amp; rotation (perte/vol)</strong>
+                    <p className="ws-mono-line">
+                      {backupMeta
+                        ? `Kit 24 mots configuré · ID ${backupMeta.backupId.slice(0, 12)}… · Séquence #${backupMeta.lastBackupSeq}`
+                        : 'Aucun kit 24 mots confirmé pour cette identité. Générez-le avant toute exportation.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="fl-backup-actions-grid">
+                  <button
+                    type="button"
+                    className="ws-action-dark-btn"
+                    disabled={isBackupBusy}
+                    onClick={() => void onGenerateKit()}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{backupMeta ? 'Régénérer kit 24 mots' : 'Générer kit 24 mots'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ws-inline-btn"
+                    disabled={!backupMeta || isBackupBusy}
+                    onClick={onRequestExportVlkBackup}
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Exporter .vlkbackup</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ws-inline-btn"
+                    disabled={!backupMeta || isBackupBusy}
+                    onClick={onRequestUploadRemoteBackup}
+                  >
+                    <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Sauvegarde serveur chiffrée</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`ws-inline-btn${showDryRun ? ' is-active' : ''}`}
+                    disabled={!backupMeta || isBackupBusy}
+                    onClick={() => {
+                      setShowDryRun(prev => !prev);
+                      setDryRunResult(null);
+                    }}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Vérifier mes 24 mots (Dry-run)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ws-inline-btn is-danger"
+                    disabled={isBackupBusy}
+                    onClick={onOpenRotationModal}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Rotation après perte ou vol</span>
+                  </button>
+                </div>
+
+                {showDryRun && (
+                  <div className="fl-dryrun-panel">
+                    <label htmlFor="setting-dryrun-mnemonic" className="ws-setting-hint">
+                      Saisissez vos 24 mots sans les enregistrer pour vérifier qu’ils ouvrent ce compte :
+                    </label>
+                    <textarea
+                      id="setting-dryrun-mnemonic"
+                      rows={3}
+                      className="cyber-textarea mono"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={dryRunInput}
+                      onChange={event => setDryRunInput(event.target.value)}
+                      placeholder="Saisissez vos 24 mots séparés par des espaces…"
+                    />
+                    <div className="ws-inline-actions-pair">
+                      <button
+                        type="button"
+                        className="ws-action-dark-btn"
+                        disabled={isCheckingDryRun || !dryRunInput.trim()}
+                        onClick={async () => {
+                          setIsCheckingDryRun(true);
+                          try {
+                            const res = await onVerifyKitDryRun(dryRunInput);
+                            setDryRunResult(res);
+                            if (res.valid) {
+                              setDryRunInput('');
+                            }
+                          } finally {
+                            setIsCheckingDryRun(false);
+                          }
+                        }}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isCheckingDryRun ? 'Vérification…' : 'Tester mes 24 mots'}</span>
+                      </button>
+                    </div>
+                    {dryRunResult && (
+                      <p
+                        className={`fl-dryrun-status${dryRunResult.valid ? ' is-ok' : ' is-err'}`}
+                        role="status"
+                      >
+                        {dryRunResult.message}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {backupNotice && (
+                  <p className="ws-profile-photo-note" role="status">{backupNotice}</p>
+                )}
+                {backupError && (
+                  <p className="recovery-error" role="alert">{backupError}</p>
+                )}
+              </div>
 
               <div className="ws-setting-line is-column">
                 <div className="ws-setting-row-head">
@@ -562,6 +741,106 @@ export function SettingsPanel({
               {resetNotice && (
                 <p className="ws-profile-photo-note" role="status">{resetNotice}</p>
               )}
+            </div>
+          )}
+
+          {activeSection === 'stockage' && (
+            <div className="ws-settings-list">
+              <div className="ws-setting-line">
+                <span className="ws-setting-row-icon" aria-hidden="true">
+                  <HardDrive className="w-4 h-4" />
+                </span>
+                <div className="ws-setting-copy">
+                  <strong>Persistance du navigateur</strong>
+                  <p>
+                    {storageDiagnostics?.persisted === true
+                      ? 'Stockage persistant accordé : vos données locales sont protégées contre l’effacement automatique.'
+                      : storageDiagnostics?.persisted === false
+                        ? 'Stockage temporaire : le navigateur peut libérer l’espace si le disque sature.'
+                        : 'Statut de persistance en cours de vérification.'}
+                  </p>
+                </div>
+                <div className="ws-inline-actions-pair">
+                  {storageDiagnostics?.persistSupported && storageDiagnostics.persisted !== true && (
+                    <button
+                      type="button"
+                      className="ws-action-dark-btn"
+                      onClick={() => void onRequestStoragePersist()}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Protéger</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ws-inline-btn is-tall"
+                    disabled={isRefreshingStorage}
+                    onClick={async () => {
+                      setIsRefreshingStorage(true);
+                      try {
+                        await onRefreshStorageDiagnostics();
+                      } finally {
+                        setIsRefreshingStorage(false);
+                      }
+                    }}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isRefreshingStorage ? 'Analyse…' : 'Actualiser'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="ws-storage-grid">
+                <div className="ws-storage-card">
+                  <span className="ws-storage-kicker">Espace utilisé / Quota</span>
+                  <strong>
+                    {storageDiagnostics?.usageBytes !== null && storageDiagnostics?.usageBytes !== undefined
+                      ? formatFileSize(storageDiagnostics.usageBytes)
+                      : 'Indisponible'}
+                    {storageDiagnostics?.quotaBytes
+                      ? ` / ${formatFileSize(storageDiagnostics.quotaBytes)}`
+                      : ''}
+                  </strong>
+                  <small>Base locale chiffrée v2</small>
+                </div>
+
+                <div className="ws-storage-card">
+                  <span className="ws-storage-kicker">Protection de session</span>
+                  <strong>
+                    {storageDiagnostics?.kdf?.kdfProfile === 'moderate'
+                      ? 'Profil renforcé (256 Mo)'
+                      : storageDiagnostics?.kdf?.kdfProfile === 'interactive'
+                        ? 'Profil mobile allégé'
+                        : 'Session active'}
+                  </strong>
+                  <small>
+                    {storageDiagnostics?.kdf
+                      ? `Format v2 authentifié · ${storageDiagnostics.kdf.kdfDurationMs} ms`
+                      : 'Clés isolées en mémoire'}
+                  </small>
+                </div>
+              </div>
+
+              <div className="ws-setting-line is-column">
+                <div className="ws-setting-row-head">
+                  <span className="ws-setting-row-icon" aria-hidden="true">
+                    <Database className="w-4 h-4" />
+                  </span>
+                  <div className="ws-setting-copy">
+                    <strong>Magasins locaux chiffrés (base v2)</strong>
+                    <p>Chaque enregistrement est authentifié et vérifié par relecture après écriture.</p>
+                  </div>
+                </div>
+
+                <div className="ws-storage-counts">
+                  <span><strong>{storageDiagnostics?.counts.contacts ?? 0}</strong>Contacts</span>
+                  <span><strong>{storageDiagnostics?.counts.messages ?? 0}</strong>Messages</span>
+                  <span><strong>{storageDiagnostics?.counts.fichiers ?? 0}</strong>Fichiers</span>
+                  <span><strong>{storageDiagnostics?.counts.blocs ?? 0}</strong>Blocs</span>
+                  <span><strong>{storageDiagnostics?.counts.vus ?? 0}</strong>Anti-rejeu</span>
+                  <span><strong>{storageDiagnostics?.counts.meta ?? 0}</strong>Métadonnées</span>
+                </div>
+              </div>
             </div>
           )}
         </div>

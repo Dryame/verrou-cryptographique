@@ -135,7 +135,7 @@ export function MyContactQrModal({
               <span>Code de vérification SAS : <strong>{sasCode}</strong></span>
             </div>
             <p className="fl-qr-caption">
-              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code SAS à 6 chiffres de vive voix pour confirmer son identité.
+              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code SAS à 20 chiffres de vive voix pour confirmer son identité.
             </p>
           </div>
 
@@ -175,6 +175,17 @@ export function ScanContactQrModal({
   onClose,
   onCardDetected
 }: ScanContactQrModalProps) {
+  if (!isOpen) return null;
+  return <ScanContactQrDialog onClose={onClose} onCardDetected={onCardDetected} />;
+}
+
+function ScanContactQrDialog({
+  onClose,
+  onCardDetected
+}: {
+  onClose: () => void;
+  onCardDetected: (cardText: string) => void;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -182,7 +193,7 @@ export function ScanContactQrModal({
   const [scanError, setScanError] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
 
-  const stopCamera = useCallback(() => {
+  const stopCameraTracks = useCallback(() => {
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -196,8 +207,12 @@ export function ScanContactQrModal({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setCameraActive(false);
   }, []);
+
+  const stopCamera = useCallback(() => {
+    stopCameraTracks();
+    setCameraActive(false);
+  }, [stopCameraTracks]);
 
   const handlePayload = useCallback(
     (rawText: string) => {
@@ -268,20 +283,15 @@ export function ScanContactQrModal({
   }, [handlePayload, stopCamera]);
 
   useEffect(() => {
-    if (!isOpen) {
-      stopCamera();
-      setScanError('');
-      return;
-    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      stopCamera();
+      stopCameraTracks();
     };
-  }, [isOpen, onClose, stopCamera]);
+  }, [onClose, stopCameraTracks]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -325,8 +335,6 @@ export function ScanContactQrModal({
     };
     reader.readAsDataURL(file);
   };
-
-  if (!isOpen) return null;
 
   return (
     <div className="fl-modal-backdrop" onClick={onClose}>
@@ -375,7 +383,7 @@ export function ScanContactQrModal({
                 </button>
               </div>
             )}
-            <canvas ref={canvasRef} style={{ display: 'none' }} aria-hidden="true" />
+            <canvas ref={canvasRef} className="fl-hidden-input" aria-hidden="true" />
           </div>
 
           <label className="ws-dropzone-centered is-compact">
@@ -387,7 +395,7 @@ export function ScanContactQrModal({
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
-              style={{ display: 'none' }}
+              className="fl-hidden-input"
               onChange={handleImageUpload}
             />
           </label>
@@ -417,7 +425,18 @@ interface InviteConfirmModalProps {
   onDone?: () => void;
 }
 
-export function InviteConfirmModal({
+export function InviteConfirmModal(props: InviteConfirmModalProps) {
+  if (!props.pendingCardText) return null;
+  return (
+    <InviteConfirmDialog
+      key={props.pendingCardText}
+      {...props}
+      pendingCardText={props.pendingCardText}
+    />
+  );
+}
+
+function InviteConfirmDialog({
   pendingCardText,
   myInviteUrl,
   myDisplayName,
@@ -429,7 +448,7 @@ export function InviteConfirmModal({
   onCancel,
   onConfirmAdd,
   onDone
-}: InviteConfirmModalProps) {
+}: Omit<InviteConfirmModalProps, 'pendingCardText'> & { pendingCardText: string }) {
   const [parsedCard, setParsedCard] = useState<CarteContact | null>(null);
   const [contactName, setContactName] = useState('');
   const [registryState, setRegistryState] = useState<'checking' | 'verified' | 'error'>('checking');
@@ -438,19 +457,7 @@ export function InviteConfirmModal({
   const [addedContactName, setAddedContactName] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!pendingCardText) {
-      setParsedCard(null);
-      setContactName('');
-      setErrorMessage('');
-      setAddedContactName(null);
-      return;
-    }
-
     let cancelled = false;
-    setRegistryState('checking');
-    setErrorMessage('');
-    setParsedCard(null);
-    setAddedContactName(null);
 
     lireCarteContact(pendingCardText)
       .then(async carte => {
@@ -496,15 +503,12 @@ export function InviteConfirmModal({
   }, [addedContactName, onCancel, onDone]);
 
   useEffect(() => {
-    if (!pendingCardText) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') handleClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [pendingCardText, handleClose]);
-
-  if (!pendingCardText) return null;
+  }, [handleClose]);
 
   const handleConfirm = async () => {
     if (!parsedCard || registryState !== 'verified') return;

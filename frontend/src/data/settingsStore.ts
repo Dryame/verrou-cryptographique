@@ -1,7 +1,8 @@
 export type SettingsSectionId =
   | 'profil'
   | 'securite'
-  | 'preferences';
+  | 'preferences'
+  | 'stockage';
 
 export type ShareChannelPreference = 'whatsapp' | 'gmail' | 'copy';
 
@@ -11,6 +12,7 @@ export interface WorkspaceUserSettings {
   openPreviewAutomatically: boolean;
   revealCipherByDefault: boolean;
   autoLockMinutes: 0 | 5 | 15 | 30;
+  autoLockOnHidden: boolean;
   defaultShareChannel: ShareChannelPreference;
   securityNotifications: boolean;
   compactLists: boolean;
@@ -20,10 +22,11 @@ export interface WorkspaceUserSettings {
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceUserSettings = {
   autoArchiveOnDecrypt: true,
-  autoArchiveOnEncrypt: false,
+  autoArchiveOnEncrypt: true,
   openPreviewAutomatically: true,
   revealCipherByDefault: false,
-  autoLockMinutes: 0,
+  autoLockMinutes: 15,
+  autoLockOnHidden: true,
   defaultShareChannel: 'whatsapp',
   securityNotifications: true,
   compactLists: false,
@@ -70,6 +73,10 @@ export function loadWorkspaceSettings(identityFingerprint?: string): WorkspaceUs
         parsed.autoLockMinutes === 30
           ? parsed.autoLockMinutes
           : DEFAULT_WORKSPACE_SETTINGS.autoLockMinutes,
+      autoLockOnHidden:
+        typeof parsed.autoLockOnHidden === 'boolean'
+          ? parsed.autoLockOnHidden
+          : DEFAULT_WORKSPACE_SETTINGS.autoLockOnHidden,
       defaultShareChannel:
         parsed.defaultShareChannel === 'whatsapp' ||
         parsed.defaultShareChannel === 'gmail' ||
