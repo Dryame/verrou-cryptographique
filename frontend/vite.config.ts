@@ -8,12 +8,15 @@ import { buildContentSecurityPolicy } from './src/security/csp';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const rawBasePath = (env.VITE_BASE_PATH || '/').trim() || '/';
+  const basePath = rawBasePath.endsWith('/') ? rawBasePath : `${rawBasePath}/`;
   const buildCsp = buildContentSecurityPolicy({
     apiBaseUrl: env.VITE_API_BASE_URL,
     includeFrameAncestors: false
   });
 
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -35,7 +38,7 @@ export default defineConfig(({ mode }) => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: basePath,
           name: 'FASOLOCK — Souveraineté numérique',
           short_name: 'FASOLOCK',
           description:
@@ -43,8 +46,8 @@ export default defineConfig(({ mode }) => {
           theme_color: '#064e2b',
           background_color: '#f5f7f6',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: basePath,
+          scope: basePath,
           orientation: 'any',
           icons: [
             {
