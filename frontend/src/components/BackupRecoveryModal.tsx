@@ -20,6 +20,7 @@ import {
   verifyThreeChallengeWords,
   type GeneratedRecoveryKit
 } from '../crypto/recoveryKit';
+import { sanitizeProgressStage } from '../utils/uiMessages';
 
 interface RecoveryKitModalProps {
   isOpen: boolean;
@@ -108,10 +109,10 @@ export function RecoveryKitModal({
             <KeyRound className="w-6 h-6" />
           </span>
           <div className="recovery-hero-copy">
-            <span className="recovery-hero-kicker">Sauvegarde souveraine · 24 mots BIP-39</span>
+            <span className="recovery-hero-kicker">Sauvegarde personnelle · 24 mots</span>
             <h2 id="kit-modal-title">Votre kit de récupération hors ligne</h2>
             <p>
-              Notez ces 24 mots dans l’ordre exact. Ils ne sont jamais enregistrés sur cet appareil ni envoyés au serveur.
+              Notez ces 24 mots dans l’ordre exact. Ils ne sont jamais enregistrés sur cet appareil ni envoyés en ligne.
             </p>
           </div>
           <button
@@ -126,7 +127,7 @@ export function RecoveryKitModal({
 
         <div className="recovery-dialog-body">
           <div className="fl-kit-toolbar">
-            <span className="fl-kit-meta">24 mots · 256 bits · Non persistés localement</span>
+            <span className="fl-kit-meta">24 mots personnels · Conservation hors ligne</span>
             <button
               type="button"
               className="secondary-action-button"
@@ -187,14 +188,14 @@ export function RecoveryKitModal({
                 <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                 <div>
                   <strong>Kit confirmé et prêt</strong>
-                  <p>Vous pouvez maintenant générer une archive .vlkbackup ou synchroniser votre sauvegarde chiffrée.</p>
+                  <p>Vous pouvez maintenant exporter une sauvegarde locale ou synchroniser votre sauvegarde en ligne.</p>
                 </div>
               </div>
 
               {progress && (
                 <div className="fl-stream-progress-card" role="status">
                   <div className="fl-stream-progress-head">
-                    <span>{progress.stage} ({progress.percent} %)</span>
+                    <span>{sanitizeProgressStage(progress.stage)} ({progress.percent} %)</span>
                   </div>
                   <progress className="fl-stream-progress-bar" value={progress.percent} max={100} />
                 </div>
@@ -208,7 +209,7 @@ export function RecoveryKitModal({
                   onClick={() => void onExportBackupWithMnemonic(kit.mnemonic)}
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>Télécharger .vlkbackup</span>
+                  <span>Télécharger la sauvegarde</span>
                 </button>
                 <button
                   type="button"
@@ -281,11 +282,11 @@ export function MnemonicPromptModal({
             <span className="recovery-hero-kicker">Déverrouillage de sauvegarde</span>
             <h2 id="mnemonic-prompt-title">
               {mode === 'export_file'
-                ? 'Exporter une sauvegarde .vlkbackup'
-                : 'Synchroniser la sauvegarde chiffrée'}
+                ? 'Exporter votre sauvegarde locale'
+                : 'Synchroniser votre sauvegarde en ligne'}
             </h2>
             <p>
-              Saisissez vos 24 mots pour dériver temporairement les clés de chiffrement et de signature de sauvegarde.
+              Saisissez vos 24 mots pour préparer et protéger votre sauvegarde en toute confidentialité.
             </p>
           </div>
           <button
@@ -317,7 +318,7 @@ export function MnemonicPromptModal({
           {progress && (
             <div className="fl-stream-progress-card" role="status">
               <div className="fl-stream-progress-head">
-                <span>{progress.stage} ({progress.percent} %)</span>
+                <span>{sanitizeProgressStage(progress.stage)} ({progress.percent} %)</span>
               </div>
               <progress className="fl-stream-progress-bar" value={progress.percent} max={100} />
             </div>
@@ -342,10 +343,10 @@ export function MnemonicPromptModal({
               )}
               <span>
                 {isBusy
-                  ? 'Chiffrement en cours…'
+                  ? 'Protection en cours…'
                   : mode === 'export_file'
-                    ? 'Créer et télécharger .vlkbackup'
-                    : 'Chiffrer et envoyer'}
+                    ? 'Créer et télécharger'
+                    : 'Protéger et envoyer'}
               </span>
             </button>
             <button
@@ -436,12 +437,12 @@ export function IdentityRotationModal({
           <div className="recovery-hero-copy">
             <span className="recovery-hero-kicker">Plan d’urgence · Perte ou vol</span>
             <h2 id="rotation-modal-title">
-              {result ? 'Identité renouvelée et protégée' : 'Rotation d’identité après compromission'}
+              {result ? 'Accès renouvelé et protégé' : 'Renouvellement d’accès après perte ou vol'}
             </h2>
             <p>
               {result
-                ? 'Votre nouvelle identité est active et vos archives restent accessibles sans perte.'
-                : 'Révoque définitivement vos anciennes clés, génère de nouvelles clés et migre votre coffre sans déchiffrer les fichiers.'}
+                ? 'Votre nouvel accès est actif et toutes vos archives restent disponibles sans perte.'
+                : 'Révoque définitivement votre ancien accès, crée de nouveaux secrets et préserve votre coffre local.'}
             </p>
           </div>
           <button
@@ -460,7 +461,7 @@ export function IdentityRotationModal({
               <div className="fl-rotation-warning">
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
                 <p>
-                  L’ancienne empreinte sera révoquée auprès du registre. Vos contacts existants et vos archives locales sont conservés ; il suffira de leur transmettre l’avis de rotation signé.
+                  Votre ancien accès sera immédiatement révoqué. Vos contacts existants et vos archives locales sont conservés ; il suffira de leur transmettre l’avis de mise à jour ci-dessous.
                 </p>
               </div>
 
@@ -511,7 +512,7 @@ export function IdentityRotationModal({
                   checked={confirmedRisk}
                   onChange={event => setConfirmedRisk(event.target.checked)}
                 />
-                <span>Je confirme la révocation définitive de l’ancienne clé et le basculement vers une nouvelle identité.</span>
+                <span>Je confirme la révocation définitive de mon ancien accès et le passage vers mon nouvel accès.</span>
               </label>
 
               {(localError || error) && (
@@ -526,7 +527,7 @@ export function IdentityRotationModal({
                   onClick={() => void handleRun()}
                 >
                   <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                  <span>{isBusy ? 'Rotation en cours…' : 'Exécuter la rotation'}</span>
+                  <span>{isBusy ? 'Renouvellement en cours…' : 'Renouveler maintenant'}</span>
                 </button>
                 <button
                   type="button"
@@ -543,12 +544,12 @@ export function IdentityRotationModal({
               <div className="fl-kit-confirmed-head">
                 <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                 <div>
-                  <strong>Rotation appliquée avec succès</strong>
+                  <strong>Renouvellement effectué avec succès</strong>
                   <p>
                     {result.revocationStatus === 'revoked'
-                      ? 'Ancienne clé révoquée au registre'
-                      : 'Révocation locale prête (registre hors ligne)'}{' '}
-                    · {result.migratedFilesCount} fichier(s) migré(s) · {result.copiedBlocksCount} bloc(s) préservé(s) sans ré-écriture.
+                      ? 'Ancien accès révoqué'
+                      : 'Révocation locale prête (hors ligne)'}{' '}
+                    · {result.migratedFilesCount} fichier(s) conservé(s) dans votre coffre.
                   </p>
                 </div>
               </div>
@@ -569,14 +570,14 @@ export function IdentityRotationModal({
 
               <div>
                 <div className="fl-kit-toolbar">
-                  <span className="fl-kit-meta">Avis de rotation signé (VERROU-ROTATION-V1)</span>
+                  <span className="fl-kit-meta">Avis de mise à jour à transmettre</span>
                   <button
                     type="button"
                     className="secondary-action-button"
                     onClick={() => onCopyText(result.rotationNoticeText)}
                   >
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Copier l’avis signé</span>
+                    <span>Copier l’avis</span>
                   </button>
                 </div>
                 <textarea

@@ -281,7 +281,7 @@ export function UnifiedShareBar({
             className="fl-share-chip is-primary"
           >
             <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Partager le fichier (.vlk)</span>
+            <span>Partager le fichier protégé</span>
           </button>
         ) : downloadAttachment ? (
           <a
@@ -290,7 +290,7 @@ export function UnifiedShareBar({
             className="fl-share-chip is-primary"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Télécharger (.vlk)</span>
+            <span>Télécharger le fichier</span>
           </a>
         ) : null}
 
@@ -301,7 +301,7 @@ export function UnifiedShareBar({
             className="fl-share-chip"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Enregistrer (.vlk)</span>
+            <span>Enregistrer</span>
           </a>
         )}
 
@@ -380,7 +380,7 @@ export function UnifiedShareBar({
                   className="fl-share-chip"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Télécharger (.vlk)</span>
+                  <span>Télécharger le fichier</span>
                 </a>
               )}
 

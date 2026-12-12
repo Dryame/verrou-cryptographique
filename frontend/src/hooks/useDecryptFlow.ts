@@ -21,6 +21,7 @@ import {
   sanitizeDownloadFilename
 } from '../utils/filePreview';
 import { parseMagicFragment } from '../utils/magicLinks';
+import { sanitizeProgressStage, sanitizeUiErrorMessage } from '../utils/uiMessages';
 import type { EncryptedEnvelopeMeta } from './useVault';
 
 interface FichierDechiffre {
@@ -317,10 +318,7 @@ export function useDecryptFlow({
         setDecryptedArchived(false);
         lastDecryptedFileDataRef.current = decryptedBinaryForArchive ?? null;
         setCanArchiveDecryptedEntry(Boolean(cipherString) || Boolean(decryptedBinaryForArchive));
-        const msg =
-          archiveError instanceof Error
-            ? archiveError.message
-            : 'L’archivage local a échoué.';
+        const msg = sanitizeUiErrorMessage(archiveError, 'L’archivage local a échoué.');
         setVaultNotice(`Contenu déchiffré, mais échec d’archivage dans le coffre : ${msg}`);
         setClipboardNote(legacyWarning ?? `Émetteur authentifié, mais archivage impossible : ${msg}`);
       }
@@ -342,13 +340,13 @@ export function useDecryptFlow({
     armoredCipherString: string
   ) => {
     if (!profil) {
-      setClipboardNote('Déverrouillez votre identité pour ouvrir ce contenu.');
+      setClipboardNote('Déverrouillez votre espace pour ouvrir ce contenu.');
       return;
     }
 
     const controller = onStartCryptoOperation({
       percent: 2,
-      stage: 'Initialisation du déchiffrement VLK3…'
+      stage: 'Initialisation de la lecture…'
     });
     setShowDecryptedPreviewModal(false);
 
@@ -362,7 +360,11 @@ export function useDecryptFlow({
         verifyContactActive: verifierIdentiteActive,
         expectedRecipientFingerprint: profil.empreinte,
         signal: controller.signal,
-        onProgress: (percent, stage) => onUpdateCryptoProgress({ percent, stage })
+        onProgress: (percent, stage) =>
+          onUpdateCryptoProgress({
+            percent,
+            stage: sanitizeProgressStage(stage, 'Vérification en cours…')
+          })
       });
 
       await assertMessageNotReplayed(profil.empreinte, result.header.msgId);
@@ -397,7 +399,7 @@ export function useDecryptFlow({
       if (error instanceof DOMException && error.name === 'AbortError') {
         setClipboardNote('Déchiffrement annulé.');
       } else {
-        setClipboardNote(error instanceof Error ? error.message : 'Échec du déchiffrement VLK3.');
+        setClipboardNote(sanitizeUiErrorMessage(error, 'Impossible d’ouvrir ce contenu.'));
       }
     } finally {
       onClearCryptoController(controller);
@@ -419,15 +421,15 @@ export function useDecryptFlow({
   const executeDecryptPayload = useCallback(async (rawPayload: string) => {
     const encryptedPayload = rawPayload.trim();
     if (!encryptedPayload) {
-      setClipboardNote('Déposez un fichier .vlk ou collez le message sécurisé reçu.');
+      setClipboardNote('Déposez un fichier protégé ou collez le message reçu.');
       return;
     }
     if (!encryptedPayload.startsWith('VLK3:') && !encryptedPayload.startsWith('VLK2:')) {
-      setClipboardNote('Ce contenu ne correspond pas à une enveloppe FASOLOCK valide. Importez le fichier .vlk reçu.');
+      setClipboardNote('Ce contenu ne correspond pas à un format FASOLOCK valide.');
       return;
     }
     if (!profil) {
-      setClipboardNote('Déverrouillez votre identité pour ouvrir ce contenu.');
+      setClipboardNote('Déverrouillez votre espace pour ouvrir ce contenu.');
       return;
     }
 
@@ -436,12 +438,12 @@ export function useDecryptFlow({
         const binaryBytes = await unwrapVlk3Armor(encryptedPayload);
         await executeDecryptVlk3Source(binaryBytes, encryptedPayload);
       } catch (error) {
-        setClipboardNote(error instanceof Error ? error.message : 'Enveloppe VLK3 invalide.');
+        setClipboardNote(sanitizeUiErrorMessage(error, 'Enveloppe invalide ou corrompue.'));
       }
       return;
     }
 
-    // Rétrocompatibilité VLK2 : lecture seule avec avertissement explicite
+    // Rétrocompatibilité format précédent : lecture seule avec avertissement explicite
     setShowDecryptedPreviewModal(false);
     try {
       const { contact: sender, donnees: plain, identitesAuthentifiees } = await identifierEtDechiffrerDonnees(
@@ -459,7 +461,7 @@ export function useDecryptFlow({
       setDecryptInput('');
 
       const legacyWarning =
-        'Format hérité VLK2 détecté (lecture seule) : demandez à votre correspondant de passer à la version VLK3.';
+        'Format précédent détecté (lecture seule) : demandez à votre correspondant de mettre à jour son application.';
 
       await presentDecryptedOutput({
         sender,
@@ -480,7 +482,7 @@ export function useDecryptFlow({
       setLastDecryptedMeta(null);
       setDecryptedArchived(false);
       setCanArchiveDecryptedEntry(false);
-      setClipboardNote(error instanceof Error ? error.message : 'Échec du déchiffrement.');
+      setClipboardNote(sanitizeUiErrorMessage(error, 'Impossible d’ouvrir ce contenu.'));
     }
   }, [
     blockedFingerprintsSet,
@@ -545,7 +547,7 @@ export function useDecryptFlow({
       if (!active) return;
       clearPendingOpenFile();
       onActivateDecryptTab();
-      setDecryptionSource('', 'Fichier VLK3 chargé. Vérification en 2 passes en cours…');
+      setDecryptionSource('', 'Fichier chargé. Vérification en cours…');
       void executeDecryptVlk3Source(fileToOpen, '');
     });
     return () => {
@@ -597,7 +599,7 @@ export function useDecryptFlow({
     try {
       const headerSlice = new Uint8Array(await file.slice(0, 8).arrayBuffer());
       if (isVlk3Binary(headerSlice)) {
-        setClipboardNote('Conteneur binaire VLK3 détecté. Vérification en 2 passes…');
+        setClipboardNote('Document protégé détecté. Vérification en cours…');
         await executeDecryptVlk3Source(file, '');
         return;
       }
@@ -608,13 +610,13 @@ export function useDecryptFlow({
       }
       const text = (await file.text()).trim();
       if (!text.startsWith('VLK3:') && !text.startsWith('VLK2:')) {
-        setClipboardNote('Ce fichier ne contient pas le chiffrement VERROU attendu. Sélectionnez le fichier .vlk reçu.');
+        setClipboardNote('Ce fichier ne contient pas une enveloppe FASOLOCK valide.');
         return;
       }
-      setDecryptionSource(text, 'Fichier .vlk chargé. Déchiffrement automatique en cours…');
+      setDecryptionSource(text, 'Fichier chargé. Lecture automatique en cours…');
       await executeDecryptPayload(text);
     } catch {
-      setClipboardNote('Impossible de lire le fichier chiffré.');
+      setClipboardNote('Impossible de lire le fichier sélectionné.');
     }
   }, [executeDecryptPayload, executeDecryptVlk3Source, setClipboardNote, setDecryptionSource]);
 
@@ -649,7 +651,7 @@ export function useDecryptFlow({
       setVaultNotice('Archive enregistrée dans votre coffre.');
       setClipboardNote('Archive enregistrée dans votre coffre.');
     } catch (error) {
-      setVaultNotice(error instanceof Error ? error.message : 'Impossible d’enregistrer cette archive chiffrée.');
+      setVaultNotice(sanitizeUiErrorMessage(error, 'Impossible d’enregistrer cette archive dans le coffre.'));
     } finally {
       setIsSavingVaultEntry(false);
     }
@@ -672,7 +674,7 @@ export function useDecryptFlow({
     };
 
     if (entry.chunked) {
-      setDecryptionSource('', 'Ouverture directe du fichier par blocs depuis votre coffre…');
+      setDecryptionSource('', 'Ouverture directe du fichier depuis votre coffre…');
       try {
         const plainBytes = await readChunkedFileFromVault(profil.empreinte, entry);
         await presentDecryptedOutput({
@@ -692,9 +694,7 @@ export function useDecryptFlow({
         });
       } catch (error) {
         setClipboardNote(
-          error instanceof Error
-            ? `Impossible d’ouvrir cette archive du coffre : ${error.message}`
-            : 'Impossible d’ouvrir cette archive du coffre.'
+          `Impossible d’ouvrir cette archive du coffre : ${sanitizeUiErrorMessage(error, 'erreur locale.')}`
         );
       }
       return;

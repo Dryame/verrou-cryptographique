@@ -29,13 +29,11 @@ import {
   type PillarIconKey
 } from '../data/landingContent';
 import { AppFooter, FasoLockLogo } from './BrandChrome';
-import { PWAInstallButton } from './PWAInstallButton';
 import { ResilientImage } from './ResilientImage';
 import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
 
 interface HomePageProps {
   onOpenLogin: () => void;
-  onOpenRecovery: () => void;
 }
 
 function renderLandingIcon(icon: PillarIconKey, className: string) {
@@ -77,7 +75,7 @@ function renderSovereigntyIcon(icon: 'key' | 'shield' | 'refresh') {
   }
 }
 
-export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
+export function HomePage({ onOpenLogin }: HomePageProps) {
   const [contactSenderName, setContactSenderName] = useState('');
   const [contactSenderEmail, setContactSenderEmail] = useState('');
   const [contactSubject, setContactSubject] = useState('');
@@ -136,18 +134,15 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <FasoLockLogo />
           </a>
 
+          <nav className="fl-header-nav" aria-label="Sections de la page">
+            <a href="#fonctionnalites">Garanties</a>
+            <a href="#securite">Souveraineté</a>
+            <a href="#comment-ca-marche">Fonctionnement</a>
+            <a href="#faq">FAQ</a>
+            <a href="#contactez-nous">Contact</a>
+          </nav>
+
           <div className="fl-header-actions">
-            <PWAInstallButton className="fl-btn-ghost fl-header-install-btn" label="Installer" />
-            <button
-              type="button"
-              onClick={onOpenRecovery}
-              className="fl-btn-ghost fl-header-revoke-btn"
-              title="Révoquer une clé"
-              aria-label="Révoquer une clé"
-            >
-              <KeyRound className="w-4 h-4" aria-hidden="true" />
-              <span className="fl-header-revoke-label">Révoquer une clé</span>
-            </button>
             <button type="button" onClick={onOpenLogin} className="fl-btn-primary fl-header-login-btn">
               <Lock className="w-4 h-4" aria-hidden="true" />
               <span className="fl-label-desktop">Accéder à mon espace</span>
@@ -171,11 +166,11 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <div className="fl-hero-copy">
               <p className="fl-eyebrow">Sécurité numérique souveraine</p>
               <h1>
-                Vos données. Vos clés.
+                Vos données. Votre espace.
                 <span>Votre souveraineté.</span>
               </h1>
               <p>
-                Chiffrez vos messages et documents de bout en bout avec vos clés locales.
+                Protégez vos messages et documents confidentiels directement depuis votre appareil.
               </p>
               <div className="fl-hero-cta">
                 <button type="button" onClick={onOpenLogin} className="fl-btn-gold">
@@ -184,20 +179,20 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <a href="#fonctionnalites" className="fl-hero-secondary">
-                  <span>Découvrir l’architecture</span>
+                  <span>Découvrir les garanties</span>
                 </a>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 2 : Principes cryptographiques */}
+        {/* Section 2 : Engagements de confidentialité */}
         <section id="fonctionnalites" className="fl-section-band fl-band-soft" aria-labelledby="pillars-title">
           <div className="fl-section fl-section-framed">
             <header className="fl-section-heading">
-              <p className="fl-eyebrow is-dark">Principes cryptographiques</p>
+              <p className="fl-eyebrow is-dark">Engagements de confidentialité</p>
               <h2 id="pillars-title">Confidentialité native et vérifiée</h2>
-              <p>Chiffrement et signature effectués localement avant tout envoi.</p>
+              <p>Protection et vérification effectuées localement avant tout envoi.</p>
             </header>
 
             <div className="fl-pillars-grid">
@@ -230,7 +225,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
               <div className="fl-sovereignty-visual">
                 <ResilientImage
                   sources={CHIFFREMENT_IMAGE_CANDIDATES}
-                  alt="Coffre et clé cryptographique souveraine FASOLOCK"
+                  alt="Coffre de protection numérique FASOLOCK"
                 />
                 <svg
                   className="fl-sovereignty-diagonal"
@@ -347,8 +342,8 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
             <div className="fl-faq-content">
               <header className="fl-faq-header">
                 <p className="fl-eyebrow is-dark">Questions fréquentes</p>
-                <h2 id="faso-faq-title">Vos clés et votre souveraineté</h2>
-                <p>Clés locales, signature authentifiée et révocation autonome.</p>
+                <h2 id="faso-faq-title">Vos accès et votre confidentialité</h2>
+                <p>Protection locale, échanges authentifiés et gestion autonome.</p>
               </header>
 
               <div id="faq-accordion-list" className="fl-faq-list">
@@ -370,17 +365,7 @@ export function HomePage({ onOpenLogin, onOpenRecovery }: HomePageProps) {
                         </span>
                       </summary>
                       <div className="fl-faq-answer">
-                        <p>
-                          {entry.answer}
-                          {entry.actionLabel && (
-                            <>
-                              {' '}
-                              <button type="button" onClick={onOpenRecovery} className="fl-inline-link-btn">
-                                {entry.actionLabel}
-                              </button>
-                            </>
-                          )}
-                        </p>
+                        <p>{entry.answer}</p>
                       </div>
                     </details>
                   );

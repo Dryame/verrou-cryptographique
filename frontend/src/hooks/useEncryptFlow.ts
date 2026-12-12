@@ -13,6 +13,7 @@ import {
   isTextLikelyBinary
 } from '../utils/filePreview';
 import { createOpenMessageUrl } from '../utils/magicLinks';
+import { sanitizeProgressStage, sanitizeUiErrorMessage } from '../utils/uiMessages';
 import type { EncryptedEnvelopeMeta } from './useVault';
 
 interface UseEncryptFlowOptions {
@@ -221,14 +222,14 @@ export function useEncryptFlow({
     }
     if (!recipient.verifiedOutOfBand) {
       setClipboardNote(
-        `Vérifiez et confirmez d’abord le code SAS (${recipient.sasCode}) avec ${recipient.name} hors bande avant votre premier envoi.`
+        `Confirmez d’abord le code de vérification (${recipient.sasCode}) avec ${recipient.name} avant votre premier envoi.`
       );
       return null;
     }
 
     const controller = onStartCryptoOperation({
       percent: 1,
-      stage: 'Vérification du contact au registre signé…'
+      stage: 'Vérification du correspondant…'
     });
 
     try {
@@ -246,7 +247,11 @@ export function useEncryptFlow({
         fileName: currentFile?.name,
         mimeType: currentFile ? inferMimeType(currentFile.name, currentFile.type) : undefined,
         signal: controller.signal,
-        onProgress: (percent, stage) => onUpdateCryptoProgress({ percent, stage })
+        onProgress: (percent, stage) =>
+          onUpdateCryptoProgress({
+            percent,
+            stage: sanitizeProgressStage(stage, 'Protection en cours…')
+          })
       });
 
       const binaryCopy = new ArrayBuffer(vlkResult.bytes.byteLength);
@@ -319,14 +324,12 @@ export function useEncryptFlow({
           const created = await persistToVault(cipher, meta, 'sent', fileBytesForArchive);
           setCipherArchived(true);
           if (created && settings.securityNotifications) {
-            setVaultNotice(`Enveloppe VLK3 pour ${recipient.name} archivée automatiquement dans votre coffre.`);
+            setVaultNotice(`Enveloppe pour ${recipient.name} archivée automatiquement dans votre coffre.`);
           }
         } catch (archiveError) {
           setCipherArchived(false);
           setVaultNotice(
-            archiveError instanceof Error
-              ? `Enveloppe chiffrée générée, mais l’archivage local a échoué : ${archiveError.message}`
-              : 'Enveloppe chiffrée générée, mais l’archivage local a échoué.'
+            `Enveloppe générée, mais l’archivage local a échoué : ${sanitizeUiErrorMessage(archiveError, 'erreur locale.')}`
           );
         }
       } else {
@@ -338,7 +341,7 @@ export function useEncryptFlow({
       if (error instanceof DOMException && error.name === 'AbortError') {
         setClipboardNote('Chiffrement annulé.');
       } else {
-        setClipboardNote(error instanceof Error ? error.message : 'Erreur cryptographique.');
+        setClipboardNote(sanitizeUiErrorMessage(error, 'Impossible de protéger cet envoi.'));
       }
       return null;
     } finally {

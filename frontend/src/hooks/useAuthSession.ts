@@ -46,6 +46,7 @@ import {
   saveWorkspaceSettings,
   type WorkspaceUserSettings
 } from '../data/settingsStore';
+import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 
 const PROFILE_PHOTO_KEY_PREFIX = 'fasolock_profile_photo_';
 const REMEMBERED_USER_KEY = 'fasolock_remembered_user';
@@ -95,15 +96,13 @@ function resizeProfilePhoto(file: File): Promise<string> {
 interface UseAuthSessionOptions {
   onBeforeLock?: () => void;
   onAfterUnlockSuccess?: () => void;
-  onOpenRecoveryView?: () => void;
 }
 
 export function useAuthSession(options: UseAuthSessionOptions = {}) {
-  const { onBeforeLock, onAfterUnlockSuccess, onOpenRecoveryView } = options;
+  const { onBeforeLock, onAfterUnlockSuccess } = options;
 
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [showHome, setShowHome] = useState(true);
-  const [showRecovery, setShowRecovery] = useState(false);
 
   const [sessionUsername, setSessionUsername] = useState('');
   const [profil, setProfil] = useState<ProfilLocal | null>(null);
@@ -206,7 +205,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
 
     if (regResult.status === 'revoked' || regResult.status === 'mismatch_or_missing') {
       setSelfRegistryAlert(
-        regResult.message ?? 'ALERTE REGISTRE : anomalie détectée sur votre identité.'
+        'Anomalie détectée sur cet accès. Verrouillez immédiatement votre session par précaution.'
       );
     } else if (regResult.status === 'ok') {
       setSelfRegistryAlert(null);
@@ -214,7 +213,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
 
     if (anchorResult.status === 'rollback_detected') {
       setAnchorAlert(
-        anchorResult.message ?? 'ALERTE ANCRAGE (H-7) : retour arrière détecté sur le coffre local.'
+        'Anomalie de cohérence détectée sur votre coffre local. Verrouillez immédiatement votre session par précaution.'
       );
     } else if (anchorResult.status === 'ok') {
       setAnchorAlert(null);
@@ -429,7 +428,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
         verrouillerSession();
         await supprimerIdentiteLocaleParEmpreinte(createdEmpreinteOnRegister);
       }
-      setLoginError(error instanceof Error ? error.message : 'Impossible de déverrouiller votre identité.');
+      setLoginError(sanitizeUiErrorMessage(error, 'Impossible de déverrouiller votre accès.'));
     }
   }, [activateUnlockedSession, authMode, loginPass, loginPassConfirm, loginUser]);
 
@@ -454,7 +453,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       return;
     }
     if (params.source === 'file' && !params.file) {
-      setLoginError('Veuillez sélectionner un fichier .vlkbackup.');
+      setLoginError('Veuillez sélectionner votre fichier de sauvegarde.');
       return;
     }
 
@@ -489,7 +488,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       );
     } catch (error) {
       setLoginError(
-        error instanceof Error ? error.message : 'Échec de la restauration de sauvegarde.'
+        sanitizeUiErrorMessage(error, 'Échec de la restauration de sauvegarde.')
       );
     } finally {
       setIsRestoringBackup(false);
@@ -509,7 +508,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       setActiveGeneratedKit(kit);
     } catch (error) {
       setBackupError(
-        error instanceof Error ? error.message : 'Impossible de générer le kit 24 mots.'
+        sanitizeUiErrorMessage(error, 'Impossible de générer le kit 24 mots.')
       );
     }
   }, [activeGeneratedKit, profil]);
@@ -537,11 +536,11 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       URL.revokeObjectURL(url);
       await refreshBackupMeta(profil.empreinte);
       setBackupNotice(
-        `Archive chiffrée ${created.fileName} générée (séquence #${created.header.seq}).`
+        `Sauvegarde locale générée (révision #${created.header.seq}).`
       );
     } catch (error) {
       setBackupError(
-        error instanceof Error ? error.message : 'Impossible d’exporter l’archive .vlkbackup.'
+        sanitizeUiErrorMessage(error, 'Impossible d’exporter le fichier de sauvegarde.')
       );
       throw error;
     } finally {
@@ -565,11 +564,11 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       });
       await refreshBackupMeta(profil.empreinte);
       setBackupNotice(
-        `Sauvegarde distante synchronisée (séquence #${uploaded.seq}, ${Math.round(uploaded.totalBytes / 1024)} Ko).`
+        `Sauvegarde en ligne synchronisée (révision #${uploaded.seq}, ${Math.round(uploaded.totalBytes / 1024)} Ko).`
       );
     } catch (error) {
       setBackupError(
-        error instanceof Error ? error.message : 'Impossible d’envoyer la sauvegarde chiffrée au serveur.'
+        sanitizeUiErrorMessage(error, 'Impossible d’envoyer la sauvegarde en ligne.')
       );
       throw error;
     } finally {
@@ -585,7 +584,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     if (!backupMeta) {
       return {
         valid: false,
-        message: 'Aucun kit 24 mots confirmé pour cette identité. Générez d’abord votre kit.'
+        message: 'Aucun kit 24 mots confirmé pour ce compte. Générez d’abord votre kit.'
       };
     }
     try {
@@ -597,16 +596,16 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       return res.valid
         ? {
             valid: true,
-            message: `Kit 24 mots vérifié avec succès (identifiant ${res.derivedBackupId.slice(0, 12)}…).`
+            message: 'Kit 24 mots vérifié avec succès pour ce compte.'
           }
         : {
             valid: false,
-            message: 'Ces 24 mots sont valides en BIP-39 mais ne correspondent pas à ce compte.'
+            message: 'Ces 24 mots sont valides mais ne correspondent pas à ce compte.'
           };
     } catch (error) {
       return {
         valid: false,
-        message: error instanceof Error ? error.message : 'Phrase invalide.'
+        message: sanitizeUiErrorMessage(error, 'Phrase invalide.')
       };
     }
   }, [backupMeta]);
@@ -627,11 +626,11 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       setPublicCard(result.newPublicCard);
       setSessionUsername(result.unlocked.profil.prenom);
       await refreshBackupMeta(result.unlocked.profil.empreinte);
-      setBackupNotice('Rotation d’identité effectuée : vos nouvelles clés sont actives.');
+      setBackupNotice('Renouvellement effectué : votre nouvel accès est actif.');
       void runSecurityAndAnchorChecks(result.unlocked.profil);
     } catch (error) {
       setRotationError(
-        error instanceof Error ? error.message : 'La rotation d’identité a échoué.'
+        sanitizeUiErrorMessage(error, 'Le renouvellement d’accès a échoué.')
       );
     } finally {
       setIsBackupBusy(false);
@@ -644,7 +643,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       await confirmerSauvegardeCodeRecuperation(sessionUsername);
       setRecoveryCode('');
     } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible de confirmer la sauvegarde du code.');
+      setRecoveryError(sanitizeUiErrorMessage(error, 'Impossible de confirmer la sauvegarde du code.'));
     }
   }, [hasConfirmedRecoveryCode, sessionUsername]);
 
@@ -655,7 +654,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       setHasConfirmedRecoveryCode(false);
       setRecoveryError('');
     } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible d’afficher le code de récupération.');
+      setRecoveryError(sanitizeUiErrorMessage(error, 'Impossible d’afficher le code de révocation.'));
     }
   }, [profil]);
 
@@ -667,31 +666,22 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       await supprimerIdentiteLocaleParEmpreinte(empreinte);
       setRecoveryCodeInput('');
       setRecoveryNotice(
-        'Clé révoquée et copie locale supprimée. Créez une nouvelle identité ou restaurez une sauvegarde pour reprendre les échanges.'
+        'Accès révoqué et copie locale supprimée.'
       );
-      setShowRecovery(false);
-      setLoginUser('');
-      setLoginPass('');
-      setLoginError('');
+      if (profil?.empreinte === empreinte) {
+        performLocalLock(true);
+        setShowHome(false);
+      }
     } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : 'Impossible de révoquer cette identité.');
+      setRecoveryError(sanitizeUiErrorMessage(error, 'Impossible de révoquer cet accès.'));
     } finally {
       setIsRevokingIdentity(false);
     }
-  }, [recoveryCodeInput]);
+  }, [performLocalLock, profil?.empreinte, recoveryCodeInput]);
 
   const openSecureSpace = useCallback(() => {
-    setShowRecovery(false);
     setShowHome(false);
   }, []);
-
-  const openRecoverySpace = useCallback(() => {
-    setRecoveryError('');
-    setRecoveryCodeInput('');
-    setShowRecovery(true);
-    setShowHome(false);
-    onOpenRecoveryView?.();
-  }, [onOpenRecoveryView]);
 
   const handleRememberUserChange = useCallback((checked: boolean) => {
     setRememberUser(checked);
@@ -708,8 +698,6 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     isUnlocked,
     showHome,
     setShowHome,
-    showRecovery,
-    setShowRecovery,
     sessionUsername,
     profil,
     profilePhoto,
@@ -752,7 +740,6 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     handleShowRecoveryCode,
     handleRevokeIdentity,
     openSecureSpace,
-    openRecoverySpace,
     // Phase 4 exports
     backupMeta,
     activeGeneratedKit,

@@ -103,14 +103,14 @@ export function EncryptionPreviewStudio({
               <ChevronRight className="w-3.5 h-3.5 ws-chev-muted" aria-hidden="true" />
               <span>À : <strong>{recipientName || 'Destinataire'}</strong></span>
               <span className="fl-sealed-len">
-                {isBinarySentinel ? 'Flux VLK3' : `${cipherOutput.length} car.`}
+                {isBinarySentinel ? 'Fichier scellé' : `${cipherOutput.length} car.`}
               </span>
             </div>
 
             {encryptedAttachment && isFileEnvelope && (
               <div className="fl-sealed-file-strip">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>{encryptedAttachment.name}.vlk</span>
+                <span>Document protégé · {encryptedAttachment.name}</span>
               </div>
             )}
 
@@ -128,7 +128,7 @@ export function EncryptionPreviewStudio({
               onNativeShare={onNativeShareFile}
               helperHint={
                 !oneClickReadUrl && encryptedAttachment
-                  ? 'Téléchargez ou partagez le fichier .vlk puis joignez-le dans votre messagerie.'
+                  ? 'Téléchargez ou partagez le fichier protégé puis joignez-le dans votre messagerie.'
                   : undefined
               }
               defaultAdvancedOpen={showCiphertext && !isBinarySentinel}
@@ -149,20 +149,20 @@ export function EncryptionPreviewStudio({
               onWhatsApp={() =>
                 onShareWhatsApp(
                   oneClickReadUrl
-                    ? `Message chiffré FASOLOCK — ouvrez-le directement après déverrouillage :\n${oneClickReadUrl}`
+                    ? `Message confidentiel FASOLOCK — ouvrez-le directement après connexion :\n${oneClickReadUrl}`
                     : encryptedAttachment
-                      ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Ouvrez ce fichier dans l’onglet Déchiffrer.`
+                      ? `Document protégé FASOLOCK : ${encryptedAttachment.name}. Ouvrez ce fichier dans l’onglet Déchiffrer.`
                       : cipherOutput
                 )
               }
               onGmail={() =>
                 onShareGmail(
                   oneClickReadUrl
-                    ? `Bonjour,\n\nVous avez reçu un message chiffré FASOLOCK. Ouvrez ce lien sécurisé sur votre appareil pour le déchiffrer en un clic :\n${oneClickReadUrl}`
+                    ? `Bonjour,\n\nVous avez reçu un message confidentiel FASOLOCK. Ouvrez ce lien sur votre appareil pour le consulter :\n${oneClickReadUrl}`
                     : encryptedAttachment
-                      ? `Enveloppe FASOLOCK (.vlk) : ${encryptedAttachment.name}.vlk. Ouvrez ce fichier dans l’onglet Déchiffrer.`
+                      ? `Document protégé FASOLOCK : ${encryptedAttachment.name}. Ouvrez ce fichier dans l’onglet Déchiffrer.`
                       : cipherOutput,
-                  'Enveloppe chiffrée FASOLOCK'
+                  'Message confidentiel FASOLOCK'
                 )
               }
             />

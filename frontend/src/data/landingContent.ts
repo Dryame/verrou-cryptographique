@@ -34,7 +34,6 @@ export interface FaqEntry {
   question: string;
   answer: string;
   icon: Extract<PillarIconKey, 'lock' | 'shield' | 'file' | 'key'>;
-  actionLabel?: string;
 }
 
 export interface ContactChannel {
@@ -57,16 +56,16 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     id: 'e2ee',
     number: '01',
     kicker: 'Bout en bout',
-    title: 'Chiffrement de bout en bout',
-    description: 'Seul votre destinataire peut déchiffrer vos échanges.',
+    title: 'Protection intégrale',
+    description: 'Seul votre destinataire peut consulter vos échanges.',
     icon: 'lock'
   },
   {
     id: 'zero-knowledge',
     number: '02',
-    kicker: 'Clés locales',
-    title: 'Zéro connaissance serveur',
-    description: 'Vos clés restent chiffrées sur votre appareil.',
+    kicker: 'Appareil local',
+    title: 'Confidentialité totale',
+    description: 'Vos secrets d’accès restent protégés sur votre appareil.',
     icon: 'shield'
   },
   {
@@ -74,15 +73,15 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     number: '03',
     kicker: 'Intégrité vérifiée',
     title: 'Authenticité vérifiable',
-    description: 'Chaque message et fichier (.vlk) est authentifié.',
+    description: 'Chaque message et document partagé est authentifié.',
     icon: 'file'
   },
   {
     id: 'sovereignty',
     number: '04',
     kicker: 'Autonomie totale',
-    title: 'Souveraineté locale',
-    description: 'Code SAS, coffre local et révocation hors ligne.',
+    title: 'Maîtrise complète',
+    description: 'Code de vérification, coffre personnel et sauvegarde autonome.',
     icon: 'zap'
   }
 ];
@@ -97,19 +96,19 @@ export interface SovereigntyHighlight {
 export const SOVEREIGNTY_HIGHLIGHTS: readonly SovereigntyHighlight[] = [
   {
     id: 'local-keys',
-    label: 'Clés privées conservées sur votre appareil',
+    label: 'Accès personnel conservé sur votre appareil',
     href: '#fonctionnalites',
     icon: 'key'
   },
   {
     id: 'sas-verification',
-    label: 'Vérification mutuelle par code SAS',
+    label: 'Vérification mutuelle avec vos correspondants',
     href: '#comment-ca-marche',
     icon: 'shield'
   },
   {
     id: 'offline-recovery',
-    label: 'Révocation autonome hors ligne',
+    label: 'Gestion autonome en cas de perte ou d’urgence',
     href: '#faq',
     icon: 'refresh'
   }
@@ -120,9 +119,9 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     id: 'create-identity',
     number: '01',
     phase: 'Initialisation',
-    title: 'Créez votre identité',
-    description: 'Définissez votre accès et conservez votre code de secours.',
-    outcome: 'Clés générées sur votre appareil',
+    title: 'Créez votre accès',
+    description: 'Définissez votre identifiant et conservez votre code de secours.',
+    outcome: 'Protection créée sur votre appareil',
     icon: 'key'
   },
   {
@@ -130,17 +129,17 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     number: '02',
     phase: 'Vérification',
     title: 'Ajoutez vos contacts',
-    description: 'Scannez un QR Code et confirmez le code SAS.',
-    outcome: 'Identité vérifiée sans tiers',
+    description: 'Scannez un QR Code et confirmez le code de vérification.',
+    outcome: 'Correspondant confirmé sans intermédiaire',
     icon: 'users'
   },
   {
     id: 'encrypt-archive',
     number: '03',
     phase: 'Protection',
-    title: 'Chiffrez et archivez',
-    description: 'Partagez vos messages ou fichiers scellés (.vlk).',
-    outcome: 'Conteneurs .vlk & coffre local',
+    title: 'Protégez et archivez',
+    description: 'Partagez vos messages et fichiers protégés en toute sérénité.',
+    outcome: 'Envois scellés & coffre personnel',
     icon: 'lock'
   }
 ];
@@ -149,17 +148,17 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   {
     id: 'faq-public-key',
     number: '01',
-    question: 'À quoi sert ma clé publique ?',
+    question: 'À quoi sert ma carte de contact ?',
     answer:
-      'Vos contacts l’utilisent pour chiffrer un envoi. Seule votre clé privée locale peut le déchiffrer.',
+      'Vos contacts l’utilisent pour vous envoyer des éléments protégés que seul votre appareil peut ouvrir.',
     icon: 'lock'
   },
   {
     id: 'faq-private-keys',
     number: '02',
-    question: 'Où sont stockées mes clés privées ?',
+    question: 'Où sont conservés mes accès personnels ?',
     answer:
-      'Uniquement sur votre appareil, protégées par votre phrase secrète.',
+      'Uniquement sur votre appareil, protégés par votre phrase secrète.',
     icon: 'shield'
   },
   {
@@ -167,17 +166,16 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     number: '03',
     question: 'Comment la confidentialité est-elle garantie ?',
     answer:
-      'Le chiffrement, la signature et le déchiffrement s’exécutent localement sans serveur tiers.',
+      'La protection et la lecture de vos données s’effectuent localement avant tout transfert.',
     icon: 'file'
   },
   {
     id: 'faq-revocation',
     number: '04',
-    question: 'Comment révoquer une clé perdue ?',
+    question: 'Que faire en cas de perte d’appareil ?',
     answer:
-      'Utilisez votre code de récupération hors ligne pour invalider l’ancienne identité.',
-    icon: 'key',
-    actionLabel: 'Révoquer une identité'
+      'Rendez-vous dans les Paramètres de votre espace pour renouveler ou révoquer votre accès à l’aide de votre code d’urgence.',
+    icon: 'key'
   }
 ];
 
@@ -213,6 +211,6 @@ export const CONTACT_INFO = {
 } as const;
 
 export const FOOTER_RESOURCE_LINKS: readonly FooterLink[] = [
-  { label: 'Principes de sécurité', href: '#fonctionnalites' },
+  { label: 'Engagements de confidentialité', href: '#fonctionnalites' },
   { label: 'Guide utilisateur', href: '#comment-ca-marche' }
 ];

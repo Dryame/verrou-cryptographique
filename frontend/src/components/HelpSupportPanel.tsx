@@ -26,14 +26,14 @@ const ESSENTIALS: ReadonlyArray<{
   {
     num: '01',
     title: 'Ajouter un contact',
-    summary: 'QR Code ou carte VERROU, puis vérification SAS.',
+    summary: 'QR Code ou lien d’invitation, puis validation du code personnel.',
     target: 'contacts',
     icon: 'users'
   },
   {
     num: '02',
     title: 'Chiffrer & Déchiffrer',
-    summary: 'Messages et fichiers (.vlk) scellés localement.',
+    summary: 'Messages et documents protégés directement sur votre appareil.',
     target: 'chiffrer',
     icon: 'lock'
   },
@@ -95,7 +95,7 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
 
           <div className="fl-help-security-note">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Clés 100 % locales : ne partagez jamais votre phrase secrète ni vos 24 mots.</span>
+            <span>Confidentialité totale : ne partagez jamais votre phrase secrète ni vos 24 mots.</span>
           </div>
         </div>
       </section>

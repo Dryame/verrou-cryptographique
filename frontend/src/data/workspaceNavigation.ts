@@ -67,9 +67,9 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Messages & fichiers',
     imageCandidates: CHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Chiffrer un échange',
-    cardSubtitle: 'Scellez vos messages et fichiers avant transmission.',
-    whyTitle: 'Pourquoi chiffrer ?',
-    whyLead: 'Le chiffrement protège vos messages et fichiers contre tout accès non autorisé.',
+    cardSubtitle: 'Protégez vos messages et fichiers avant transmission.',
+    whyTitle: 'Pourquoi protéger vos envois ?',
+    whyLead: 'Vos messages et documents restent lisibles uniquement par votre destinataire.',
     whyPoints: [
       'Confidentialité garantie',
       'Intégrité assurée',
@@ -84,7 +84,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarSublabel: 'Lecture & visionneuse',
     imageCandidates: DECHIFFREMENT_IMAGE_CANDIDATES,
     cardTitle: 'Déchiffrer un échange',
-    cardSubtitle: 'Vérifiez et ouvrez vos enveloppes et fichiers .vlk.',
+    cardSubtitle: 'Vérifiez et ouvrez vos messages et documents protégés.',
     whyTitle: 'Accès sécurisé',
     whyLead: 'Vos données restent protégées et vérifiées à chaque étape.',
     whyPoints: [
@@ -98,16 +98,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Contacts',
     sidebarLabel: 'Contacts',
-    sidebarSublabel: 'Annuaire & SAS',
+    sidebarSublabel: 'Répertoire & vérification',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Contacts',
-    cardSubtitle: 'Gérez vos correspondants et la vérification hors-bande.',
+    cardSubtitle: 'Gérez vos correspondants et vérifiez leur code personnel.',
     whyTitle: 'Annuaire local',
     whyLead: 'Gérez vos correspondants en un seul endroit.',
     whyPoints: [
       'Affichage direct',
-      'Ajout par carte VERROU',
-      'Vérification en arrière-plan'
+      'Ajout par carte ou QR Code',
+      'Vérification directe'
     ]
   },
   coffre: {
@@ -120,7 +120,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     cardTitle: 'Coffre d’archives',
     cardSubtitle: 'Retrouvez vos documents, images et messages classés par catégorie.',
     whyTitle: 'Pourquoi le coffre ?',
-    whyLead: 'Seuls vos cryptogrammes authentifiés restent stockés localement.',
+    whyLead: 'Vos éléments protégés restent enregistrés directement sur votre appareil.',
     whyPoints: [
       'Classement par type & contact',
       'Archivage auto paramétrable',
@@ -134,13 +134,13 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     sidebarLabel: 'Paramètres',
     imageCandidates: [publicAsset('images/profil.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Paramètres',
-    cardSubtitle: 'Profil, clés, sauvegarde 24 mots et préférences du coffre.',
+    cardSubtitle: 'Profil, installation, sauvegarde 24 mots, révocation et préférences.',
     whyTitle: 'Contrôle total',
     whyLead: 'Vos réglages essentiels centralisés sans surcharge.',
     whyPoints: [
-      'Clé publique & récupération',
-      'Archivage auto activable',
-      'Verrouillage d’inactivité'
+      'Installation & verrouillage',
+      'Sauvegarde & révocation',
+      'Préférences du coffre'
     ]
   },
   aide: {
@@ -155,7 +155,7 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     whyLead: 'Étapes clés et assistance directe.',
     whyPoints: [
       'Prise en main immédiate',
-      'Clés 100 % locales',
+      'Confidentialité locale',
       'Support humain réactif'
     ]
   }

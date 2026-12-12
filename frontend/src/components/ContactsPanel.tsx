@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Camera,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CreditCard,
@@ -23,6 +24,7 @@ import type { VaultEntry } from '../crypto/vaultStore';
 import type { Contact } from '../types/workspace';
 import { formatFileSize } from '../utils/filePreview';
 import { extractCardFromScannedPayload } from '../utils/magicLinks';
+import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 
 type ContactDetailTab = 'profil' | 'fichiers' | 'activite';
 
@@ -77,7 +79,8 @@ export function ContactsPanel({
   const [contactKey, setContactKey] = useState('');
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState('');
-  const [copiedFp, setCopiedFp] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+  const listCardRef = useRef<HTMLElement | null>(null);
   const detailCardRef = useRef<HTMLElement | null>(null);
 
   const handleSelectContact = (contactId: string) => {
@@ -85,9 +88,13 @@ export function ContactsPanel({
     setIsAddingContact(false);
     if (typeof window !== 'undefined' && window.innerWidth <= 1120) {
       window.requestAnimationFrame(() => {
-        detailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        detailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
+  };
+
+  const handleScrollBackToList = () => {
+    listCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const blockedSet = useMemo(() => new Set(blockedFingerprints), [blockedFingerprints]);
@@ -132,7 +139,7 @@ export function ContactsPanel({
     event.preventDefault();
     const rawInput = contactKey.trim();
     if (!rawInput) {
-      setContactError('Collez une carte VERROU-CARTE ou un lien d’invitation.');
+      setContactError('Collez une carte de contact ou un lien d’invitation.');
       return;
     }
     try {
@@ -148,15 +155,15 @@ export function ContactsPanel({
       window.setTimeout(() => setContactSuccess(''), 3000);
     } catch (error) {
       setContactSuccess('');
-      setContactError(error instanceof Error ? error.message : 'Carte contact invalide.');
+      setContactError(sanitizeUiErrorMessage(error, 'Carte de contact invalide.'));
     }
   };
 
-  const handleCopyFingerprint = async (empreinte: string) => {
+  const handleCopyIdentifier = async (empreinte: string) => {
     try {
       await navigator.clipboard.writeText(empreinte);
-      setCopiedFp(true);
-      window.setTimeout(() => setCopiedFp(false), 2000);
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 2000);
     } catch {
       // ignore clipboard restrictions
     }
@@ -166,7 +173,6 @@ export function ContactsPanel({
 
   return (
     <div className="fl-contacts-layout">
-      {/* Top Search & Action Bar matching the reference */}
       <div className="fl-contacts-toolbar">
         <div className="fl-contacts-search">
           <Search className="w-4 h-4" aria-hidden="true" />
@@ -206,8 +212,7 @@ export function ContactsPanel({
       {contactSuccess && <p role="status" className="vault-notice">{contactSuccess}</p>}
 
       <div className="ws-tab-grid ws-tab-grid--contacts">
-        {/* Left Card: Mes contacts (N) */}
-        <section className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
+        <section ref={listCardRef} className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
           <header className="fl-contacts-subhead">
             <div className="fl-contacts-subhead-left">
               <span className="fl-contacts-subhead-icon" aria-hidden="true">
@@ -223,7 +228,7 @@ export function ContactsPanel({
               <Users className="w-8 h-8" aria-hidden="true" />
               <strong>Aucun contact enregistré</strong>
               <p>
-                Partagez votre lien d’invitation, scannez un QR Code ou collez une carte VERROU ci-contre.
+                Partagez votre lien d’invitation, scannez un QR Code ou collez une carte de contact ci-contre.
               </p>
             </div>
           ) : filteredContacts.length === 0 ? (
@@ -238,32 +243,25 @@ export function ContactsPanel({
                   const isSelected = !showAddForm && selectedContact?.id === contact.id;
                   return (
                     <li key={contact.id}>
-                      <div
-                        role="button"
-                        tabIndex={0}
+                      <button
+                        type="button"
                         onClick={() => handleSelectContact(contact.id)}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            handleSelectContact(contact.id);
-                          }
-                        }}
                         className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
                       >
                         <span className="fl-contact-avatar" aria-hidden="true">
                           <span>{getInitials(contact.name)}</span>
                         </span>
-                        <div className="fl-contact-row-copy">
-                          <div className="fl-contact-row-top">
+                        <span className="fl-contact-row-copy">
+                          <span className="fl-contact-row-top">
                             <strong>{contact.name}</strong>
-                            <span className="fl-contact-sas-tag">SAS {contact.sasCode}</span>
-                          </div>
-                          <small>{contact.empreinte.slice(0, 10)}…{contact.empreinte.slice(-6)}</small>
-                        </div>
+                            <span className="fl-contact-sas-tag">Code {contact.sasCode}</span>
+                          </span>
+                          <small>{contact.verifiedOutOfBand ? 'Contact vérifié' : 'Vérification requise'}</small>
+                        </span>
                         <span className="fl-contact-row-arrow" aria-hidden="true">
                           <ChevronRight className="w-4 h-4" />
                         </span>
-                      </div>
+                      </button>
                     </li>
                   );
                 })}
@@ -279,12 +277,21 @@ export function ContactsPanel({
           )}
         </section>
 
-        {/* Right Card: Contact Profile Detail OR Add Contact Form */}
         <aside
           ref={detailCardRef}
           className="ws-tab-card fl-contact-detail-card"
           aria-label={showAddForm ? 'Ajouter un contact' : 'Détails du contact'}
         >
+          {activeContacts.length > 0 && (
+            <button
+              type="button"
+              className="fl-contact-back-btn"
+              onClick={handleScrollBackToList}
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              <span>Retour aux contacts</span>
+            </button>
+          )}
           {showAddForm ? (
             <>
               <header className="ws-tab-card-head">
@@ -293,7 +300,7 @@ export function ContactsPanel({
                 </span>
                 <div className="ws-tab-card-title">
                   <h3>Nouveau contact</h3>
-                  <p>QR Code, lien d’invitation ou carte VERROU</p>
+                  <p>QR Code, lien d’invitation ou carte de contact</p>
                 </div>
               </header>
 
@@ -333,7 +340,7 @@ export function ContactsPanel({
                   <div className="ws-field-panel">
                     <label htmlFor="new-contact-card" className="ws-model2-field-label">
                       <CreditCard className="w-4 h-4" aria-hidden="true" />
-                      <span>Carte VERROU ou lien d’invitation</span>
+                      <span>Carte ou lien d’invitation</span>
                     </label>
                     <div className="ws-model2-textarea-shell">
                       <span className="ws-model2-textarea-icon" aria-hidden="true">
@@ -342,7 +349,7 @@ export function ContactsPanel({
                       <textarea
                         id="new-contact-card"
                         rows={4}
-                        placeholder="Collez la carte VERROU-CARTE ou un lien #invite=…"
+                        placeholder="Collez ici la carte ou le lien d’invitation reçu…"
                         value={contactKey}
                         onChange={event => setContactKey(event.target.value)}
                         className="ws-model2-textarea mono"
@@ -377,7 +384,7 @@ export function ContactsPanel({
                     <span className="fl-detail-verified">
                       <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
-                        {selectedContact.verifiedOutOfBand ? 'Vérifié hors-bande' : 'À vérifier hors-bande'}
+                        {selectedContact.verifiedOutOfBand ? 'Contact vérifié' : 'À confirmer'}
                       </span>
                     </span>
                   </div>
@@ -396,9 +403,9 @@ export function ContactsPanel({
                   <button
                     type="button"
                     className="fl-circle-icon-btn"
-                    onClick={() => void handleCopyFingerprint(selectedContact.empreinte)}
-                    title="Copier l’empreinte"
-                    aria-label="Copier l’empreinte du contact"
+                    onClick={() => void handleCopyIdentifier(selectedContact.empreinte)}
+                    title="Copier l’identifiant"
+                    aria-label="Copier l’identifiant du contact"
                   >
                     <Copy className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -441,7 +448,7 @@ export function ContactsPanel({
                     <div className="fl-detail-kv-row">
                       <dt>
                         <span className="fl-kv-icon" aria-hidden="true"><QrCode className="w-4 h-4" /></span>
-                        <span>Code SAS</span>
+                        <span>Code de vérification</span>
                       </dt>
                       <dd>
                         <span className="fl-sas-inline-chip">{selectedContact.sasCode}</span>
@@ -450,22 +457,22 @@ export function ContactsPanel({
                     <div className="fl-detail-kv-row">
                       <dt>
                         <span className="fl-kv-icon" aria-hidden="true"><Fingerprint className="w-4 h-4" /></span>
-                        <span>Empreinte</span>
+                        <span>Statut d’identité</span>
                       </dt>
                       <dd className="ws-mono-inline">
-                        {selectedContact.empreinte.slice(0, 12)}…{selectedContact.empreinte.slice(-8)}
-                        {copiedFp && <span className="fl-copied-tag"> Copié</span>}
+                        {selectedContact.verifiedOutOfBand ? 'Confirmée' : 'En attente de confirmation'}
+                        {copiedId && <span className="fl-copied-tag"> Copié</span>}
                       </dd>
                     </div>
                     <div className="fl-detail-kv-row">
                       <dt>
                         <span className="fl-kv-icon" aria-hidden="true"><ShieldCheck className="w-4 h-4" /></span>
-                        <span>Vérification SAS</span>
+                        <span>Vérification</span>
                       </dt>
                       <dd className="fl-verify-dd">
                         <span className={`fl-status-inline${selectedContact.verifiedOutOfBand ? '' : ' is-pending'}`}>
                           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{selectedContact.verifiedOutOfBand ? 'Vérifié hors-bande' : 'Non confirmé'}</span>
+                          <span>{selectedContact.verifiedOutOfBand ? 'Confirmée' : 'Non confirmé'}</span>
                         </span>
                         {onToggleContactVerified && (
                           <button
@@ -536,7 +543,7 @@ export function ContactsPanel({
                       {contactArchives.map(entry => (
                         <li key={entry.id} className="fl-detail-archive-item">
                           <div className="fl-detail-archive-meta">
-                            <strong>{entry.fileName || 'Message chiffré'}</strong>
+                            <strong>{entry.fileName || 'Message protégé'}</strong>
                             <small>
                               {entry.direction === 'sent' ? 'Envoyé' : 'Reçu'} · {formatArchiveDate(entry.createdAt)}
                             </small>

@@ -16,6 +16,7 @@ import {
 import { lireCarteContact, type CarteContact } from '../crypto/cryptoService';
 import { verifierIdentiteActive } from '../crypto/recoveryRegistry';
 import { extractCardFromScannedPayload } from '../utils/magicLinks';
+import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 import { UnifiedShareBar } from './BrandChrome';
 
 interface MyContactQrModalProps {
@@ -132,10 +133,10 @@ export function MyContactQrModal({
 
             <div className="fl-sas-pill">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Code de vérification SAS : <strong>{sasCode}</strong></span>
+              <span>Code de vérification : <strong>{sasCode}</strong></span>
             </div>
             <p className="fl-qr-caption">
-              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code SAS à 20 chiffres de vive voix pour confirmer son identité.
+              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code de vérification de vive voix pour confirmer son identité.
             </p>
           </div>
 
@@ -148,12 +149,12 @@ export function MyContactQrModal({
             onCopy={onCopy}
             onWhatsApp={() =>
               onShareWhatsApp(
-                `Ajoutez-moi sur FASOLOCK pour échanger en toute confidentialité :\n${inviteUrl}\n\nCode de vérification SAS : ${sasCode}`
+                `Ajoutez-moi sur FASOLOCK pour échanger en toute confidentialité :\n${inviteUrl}\n\nCode de vérification : ${sasCode}`
               )
             }
             onGmail={() =>
               onShareGmail(
-                `Bonjour,\n\nCliquez sur ce lien pour m'ajouter dans FASOLOCK :\n${inviteUrl}\n\nCode de vérification SAS à confirmer : ${sasCode}`,
+                `Bonjour,\n\nCliquez sur ce lien pour m'ajouter dans FASOLOCK :\n${inviteUrl}\n\nCode de vérification à confirmer : ${sasCode}`,
                 `Invitation FASOLOCK — ${displayName}`
               )
             }
@@ -473,9 +474,7 @@ function InviteConfirmDialog({
           if (!cancelled) {
             setRegistryState('error');
             setErrorMessage(
-              error instanceof Error
-                ? error.message
-                : 'Impossible de vérifier cette identité dans le registre.'
+              sanitizeUiErrorMessage(error, 'Impossible de vérifier ce correspondant pour le moment.')
             );
           }
         }
@@ -484,7 +483,7 @@ function InviteConfirmDialog({
         if (!cancelled) {
           setRegistryState('error');
           setErrorMessage(
-            error instanceof Error ? error.message : 'Invitation ou carte contact invalide.'
+            sanitizeUiErrorMessage(error, 'Invitation ou carte de contact invalide.')
           );
         }
       });
@@ -554,7 +553,7 @@ function InviteConfirmDialog({
               <p>
                 {addedContactName
                   ? `Renvoyez votre lien pour que ${addedContactName} puisse vous écrire.`
-                  : 'Vérifiez le nom et le code SAS avant d’accorder votre confiance.'}
+                  : 'Vérifiez le nom et le code de vérification avant de confirmer.'}
               </p>
             </div>
           </div>
@@ -584,7 +583,7 @@ function InviteConfirmDialog({
               {mySasCode && (
                 <div className="fl-invite-summary-card">
                   <div className="fl-invite-sas-row">
-                    <span className="fl-invite-sas-label">Votre code SAS</span>
+                    <span className="fl-invite-sas-label">Votre code de vérification</span>
                     <strong className="fl-invite-sas-value">{mySasCode}</strong>
                   </div>
                 </div>
@@ -597,12 +596,12 @@ function InviteConfirmDialog({
                 onCopy={onCopy}
                 onWhatsApp={() =>
                   onShareWhatsApp(
-                    `Voici ma carte FASOLOCK en retour pour échanger en toute confidentialité :\n${myInviteUrl}${mySasCode ? `\n\nMon code SAS : ${mySasCode}` : ''}`
+                    `Voici ma carte FASOLOCK en retour pour échanger en toute confidentialité :\n${myInviteUrl}${mySasCode ? `\n\nMon code de vérification : ${mySasCode}` : ''}`
                   )
                 }
                 onGmail={() =>
                   onShareGmail(
-                    `Bonjour,\n\nJe viens de vous ajouter sur FASOLOCK. Cliquez sur ce lien pour m'ajouter en retour :\n${myInviteUrl}${mySasCode ? `\n\nMon code de vérification SAS : ${mySasCode}` : ''}`,
+                    `Bonjour,\n\nJe viens de vous ajouter sur FASOLOCK. Cliquez sur ce lien pour m'ajouter en retour :\n${myInviteUrl}${mySasCode ? `\n\nMon code de vérification : ${mySasCode}` : ''}`,
                     `Invitation retour FASOLOCK${myDisplayName ? ` — ${myDisplayName}` : ''}`
                   )
                 }
@@ -621,12 +620,9 @@ function InviteConfirmDialog({
                 <>
                   <div className="fl-invite-summary-card">
                     <div className="fl-invite-sas-row">
-                      <span className="fl-invite-sas-label">Code de vérification SAS</span>
+                      <span className="fl-invite-sas-label">Code de vérification</span>
                       <strong className="fl-invite-sas-value">{parsedCard.sasCode}</strong>
                     </div>
-                    <p className="fl-invite-fp">
-                      Empreinte : {parsedCard.empreinte.slice(0, 16)}…{parsedCard.empreinte.slice(-12)}
-                    </p>
                   </div>
 
                   <div className="ws-field-panel">
@@ -649,7 +645,7 @@ function InviteConfirmDialog({
               {registryState === 'checking' && (
                 <div className="fl-verify-banner is-checking" role="status">
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>Vérification de l’identité auprès du registre de sécurité…</span>
+                  <span>Vérification de l’identité en cours…</span>
                 </div>
               )}
 
@@ -657,7 +653,7 @@ function InviteConfirmDialog({
                 <div className="fl-verify-banner is-ok" role="status">
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>
-                    Identité active et conforme. Confirmez de vive voix le code SAS ({parsedCard?.sasCode}) avec votre correspondant.
+                    Identité active et conforme. Confirmez de vive voix le code ({parsedCard?.sasCode}) avec votre correspondant.
                   </span>
                 </div>
               )}

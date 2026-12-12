@@ -14,6 +14,7 @@ import {
   type VaultCategory,
   type VaultEntry
 } from '../crypto/vaultStore';
+import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 
 export interface EncryptedEnvelopeMeta {
   contactName: string;
@@ -58,9 +59,7 @@ export function useVault({ isUnlocked, profil, activeDisplayName }: UseVaultOpti
       setStorageDiagnostics(snapshot);
     } catch (error) {
       setVaultNotice(
-        error instanceof Error
-          ? `Diagnostic de stockage indisponible : ${error.message}`
-          : 'Diagnostic de stockage indisponible.'
+        `Diagnostic de stockage indisponible : ${sanitizeUiErrorMessage(error, 'erreur locale.')}`
       );
     }
   }, []);
@@ -81,9 +80,7 @@ export function useVault({ isUnlocked, profil, activeDisplayName }: UseVaultOpti
       } catch (error) {
         if (!cancelled) {
           setVaultNotice(
-            error instanceof Error
-              ? `Erreur critique du coffre : ${error.message}`
-              : 'Impossible de déchiffrer les archives du coffre.'
+            sanitizeUiErrorMessage(error, 'Impossible d’ouvrir les archives du coffre.')
           );
         }
       }
@@ -187,7 +184,7 @@ export function useVault({ isUnlocked, profil, activeDisplayName }: UseVaultOpti
       setVaultEntries(current => current.filter(entry => entry.id !== id));
       setVaultNotice('Archive supprimée du coffre.');
     } catch (error) {
-      setVaultNotice(error instanceof Error ? error.message : 'Impossible de supprimer cette archive du coffre.');
+      setVaultNotice(sanitizeUiErrorMessage(error, 'Impossible de supprimer cette archive du coffre.'));
     }
   }, [profil]);
 

@@ -55,6 +55,14 @@ interface WorkspaceTabShellProps {
   children: React.ReactNode;
 }
 
+const MOBILE_BOTTOM_TABS: readonly WorkspaceTabId[] = [
+  'chiffrer',
+  'dechiffrer',
+  'contacts',
+  'coffre',
+  'parametres'
+];
+
 export function WorkspaceTabShell({
   tab,
   headerMeta,
@@ -72,6 +80,13 @@ export function WorkspaceTabShell({
   const cfg = WORKSPACE_TAB_CONFIG[tab];
   const headingId = `ws-page-title-${tab}`;
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'U';
+
+  useEffect(() => {
+    document.body.classList.toggle('has-sidebar-open', isSidebarOpen);
+    return () => {
+      document.body.classList.remove('has-sidebar-open');
+    };
+  }, [isSidebarOpen]);
 
   useEffect(() => {
     if (!isSidebarOpen) return;
@@ -107,7 +122,7 @@ export function WorkspaceTabShell({
         <div className="ws-sidebar-top">
           <div className="ws-sidebar-brand">
             <FasoLockLogo inverted />
-            <span className="ws-sidebar-brand-sub">Souveraineté cryptographique</span>
+            <span className="ws-sidebar-brand-sub">Souveraineté numérique</span>
           </div>
           <button
             type="button"
@@ -176,7 +191,7 @@ export function WorkspaceTabShell({
             </span>
             <div className="ws-protection-copy">
               <strong>Souveraineté locale</strong>
-              <span>Clés 100 % sur cet appareil</span>
+              <span>Protection 100 % sur cet appareil</span>
             </div>
           </div>
         </div>
@@ -278,7 +293,7 @@ export function WorkspaceTabShell({
           <footer className="ws-dashboard-footer" aria-label="Pied de page de l’espace">
             <div className="ws-dashboard-footer-brand">
               <ShieldCheck className="w-4 h-4 ws-footer-shield" aria-hidden="true" />
-              <span>FASOLOCK · Chiffrement local &amp; zéro connaissance</span>
+              <span>FASOLOCK · Protection locale &amp; confidentialité totale</span>
             </div>
             <div className="ws-dashboard-footer-meta">
               <span>© 2026 FASOLOCK</span>
@@ -288,6 +303,27 @@ export function WorkspaceTabShell({
           </footer>
         </section>
       </div>
+
+      <nav className="ws-mobile-bottom-nav" aria-label="Navigation rapide mobile">
+        {MOBILE_BOTTOM_TABS.map(itemId => {
+          const item = WORKSPACE_TAB_CONFIG[itemId];
+          const isActive = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSelectTab(item.id)}
+              className={`ws-mobile-nav-btn${isActive ? ' active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <span className="ws-mobile-nav-icon" aria-hidden="true">
+                {renderTabIcon(item.id, 'w-[18px] h-[18px]')}
+              </span>
+              <span className="ws-mobile-nav-label">{item.sidebarLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

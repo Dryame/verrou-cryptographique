@@ -11,10 +11,19 @@ function detectStandalone(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
 }
 
+function detectIOS(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent || '';
+  const platform = window.navigator.platform || '';
+  const maxTouchPoints = window.navigator.maxTouchPoints || 0;
+  return /iPad|iPhone|iPod/.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(() => detectStandalone());
+  const [isIOS] = useState(() => detectIOS());
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -47,5 +56,5 @@ export function usePWAInstall() {
     return outcome === 'accepted';
   };
 
-  return { isInstallable, isInstalled, promptInstall };
+  return { isInstallable, isInstalled, isIOS, promptInstall };
 }
