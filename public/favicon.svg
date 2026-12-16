@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="flBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d5e34" />
+      <stop offset="60%" stop-color="#064e2b" />
+      <stop offset="100%" stop-color="#022010" />
+    </linearGradient>
+    <linearGradient id="flGold" x1="32" y1="4" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE175" />
+      <stop offset="52%" stop-color="#F2B705" />
+      <stop offset="100%" stop-color="#D49400" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M32 4L56 14.5V31.5C56 46.5 45.6 57.6 32 61.5C18.4 57.6 8 46.5 8 31.5V14.5L32 4Z"
+    fill="url(#flBg)"
+    stroke="url(#flGold)"
+    stroke-width="3.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 16.5L36.2 25.5L46 26.8L38.8 33.6L40.6 43.4L32 38.6L23.4 43.4L25.2 33.6L18 26.8L27.8 25.5L32 16.5Z"
+    fill="url(#flGold)"
+  />
+</svg>

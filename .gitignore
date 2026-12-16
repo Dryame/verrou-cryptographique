@@ -1,37 +1,8 @@
-# Dépendances Node & Build
 node_modules/
-dist/
-.vite/
-
-# Python & Environnements virtuels
-venv/
-__pycache__/
-*.pyc
-
-# Données locales et secrets
-pgdata/
-.env
-
-# Système
-.DS_Store
-Thumbs.db
-*:Zone.Identifier
-backend/.env
-frontend/.env
-*.bak
-deploy_security.sh
-03_secure_env.sh
-
-# Environnements virtuels
-venv/
-.venv/
-
-# Builds
 build/
 dist/
-
-# Fichiers de diagnostic et backups
-diagnostic/
-.backup_fix/
-.env.bak
-*.sh
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
