@@ -80,6 +80,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,woff2,woff}'],
           globIgnores: [
             '**/assets/aistudio/image_*',

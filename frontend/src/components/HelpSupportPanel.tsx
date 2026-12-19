@@ -24,21 +24,21 @@ const ESSENTIALS: ReadonlyArray<{
   {
     num: '01',
     title: 'Ajouter un contact',
-    summary: 'QR Code ou lien, puis code SAS.',
+    summary: 'QR Code ou lien, puis code de confirmation.',
     target: 'contacts',
     icon: 'users'
   },
   {
     num: '02',
-    title: 'Chiffrer & Déchiffrer',
-    summary: 'Messages et fichiers protégés en local.',
+    title: 'Protéger & Ouvrir',
+    summary: 'Messages et fichiers protégés sur votre appareil.',
     target: 'chiffrer',
     icon: 'lock'
   },
   {
     num: '03',
-    title: 'Coffre & 24 mots',
-    summary: 'Archives locales et sauvegarde de secours.',
+    title: 'Coffre & sécurité',
+    summary: 'Archives locales et code de révocation.',
     target: 'coffre',
     icon: 'archive'
   }
@@ -90,7 +90,7 @@ export function HelpSupportPanel({ onNavigateTab }: HelpSupportPanelProps) {
 
           <div className="fl-help-security-note">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Ne partagez jamais votre phrase secrète ni vos 24 mots.</span>
+            <span>Ne partagez jamais votre phrase secrète ni votre code de révocation.</span>
           </div>
         </div>
       </section>

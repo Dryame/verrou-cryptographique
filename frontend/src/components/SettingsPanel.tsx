@@ -5,11 +5,9 @@ import {
   Ban,
   Camera,
   Check,
-  ChevronRight,
+  ChevronDown,
   Clock,
-  CloudUpload,
   Copy,
-  Download,
   Eye,
   EyeOff,
   FileText,
@@ -18,6 +16,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Palette,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -29,7 +28,6 @@ import {
   User
 } from 'lucide-react';
 import type { ProfilLocal } from '../crypto/cryptoService';
-import type { NonSecretBackupProfileMeta } from '../crypto/recoveryKit';
 import type { StorageDiagnosticsSnapshot } from '../crypto/vaultDatabaseV2';
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -40,32 +38,29 @@ import type { Contact } from '../types/workspace';
 import { formatFileSize } from '../utils/filePreview';
 import { UnifiedShareBar } from './BrandChrome';
 import { PWAInstallButton } from './PWAInstallButton';
+import { WallpaperPicker } from './WallpaperPicker';
 
 interface SettingsSectionMeta {
   id: Exclude<SettingsSectionId, 'stockage'>;
   title: string;
-  mobileTitle: string;
   subtitle: string;
 }
 
 const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
   {
     id: 'profil',
-    title: 'Mon identité',
-    mobileTitle: 'Identité',
+    title: 'Identité',
     subtitle: 'Profil, photo & carte QR'
   },
   {
     id: 'securite',
-    title: 'Sécurité & Sauvegarde',
-    mobileTitle: 'Sécurité',
-    subtitle: 'Verrouillage, Passkey & 24 mots'
+    title: 'Sécurité',
+    subtitle: 'Verrouillage, Passkey & urgence'
   },
   {
     id: 'preferences',
-    title: 'Application & Coffre',
-    mobileTitle: 'Coffre & App',
-    subtitle: 'PWA, archivage & stockage'
+    title: 'Application',
+    subtitle: 'Hors ligne, coffre & stockage'
   }
 ];
 
@@ -140,18 +135,14 @@ interface SettingsPanelProps {
   settings: WorkspaceUserSettings;
   onUpdateSettings: (patch: Partial<WorkspaceUserSettings>) => void;
   contacts: Contact[];
+  onToggleContactVerified?: (contactId: string, verified: boolean) => Promise<void>;
   onLockNow: () => void;
   storageDiagnostics: StorageDiagnosticsSnapshot | null;
   onRefreshStorageDiagnostics: () => Promise<void>;
   onRequestStoragePersist: () => Promise<void>;
-  backupMeta: NonSecretBackupProfileMeta | null;
   isBackupBusy: boolean;
   backupNotice: string;
   backupError: string;
-  onGenerateKit: () => Promise<void>;
-  onRequestExportVlkBackup: () => void;
-  onRequestUploadRemoteBackup: () => void;
-  onVerifyKitDryRun: (mnemonic: string) => Promise<{ valid: boolean; message: string }>;
   onOpenRotationModal: () => void;
   passkeySupported: boolean;
   passkeyEnrolled: boolean;
@@ -276,9 +267,9 @@ function IdentitySettingsSection({
             <KeyRound className="w-4 h-4" />
           </span>
           <div className="ws-setting-copy">
-            <strong>Ma carte &amp; Code SAS</strong>
+            <strong>Ma carte de contact</strong>
             <p className="ws-mono-line">
-              {profil ? `Code ${profil.sasCode}` : 'Partagez votre lien ou QR Code.'}
+              {profil ? `Code de confirmation : ${profil.sasCode}` : 'Partagez votre lien ou QR Code.'}
             </p>
           </div>
           <div className="ws-inline-actions-pair">
@@ -336,17 +327,13 @@ function SecuritySettingsSection({
   isRevokingIdentity,
   onRevokeIdentity,
   contacts,
+  onToggleContactVerified,
   blockedContacts,
   unblockedContacts,
   onToggleBlock,
-  backupMeta,
   isBackupBusy,
   backupNotice,
   backupError,
-  onGenerateKit,
-  onRequestExportVlkBackup,
-  onRequestUploadRemoteBackup,
-  onVerifyKitDryRun,
   onOpenRotationModal,
   passkeySupported,
   passkeyEnrolled,
@@ -369,14 +356,10 @@ function SecuritySettingsSection({
   | 'isRevokingIdentity'
   | 'onRevokeIdentity'
   | 'contacts'
-  | 'backupMeta'
+  | 'onToggleContactVerified'
   | 'isBackupBusy'
   | 'backupNotice'
   | 'backupError'
-  | 'onGenerateKit'
-  | 'onRequestExportVlkBackup'
-  | 'onRequestUploadRemoteBackup'
-  | 'onVerifyKitDryRun'
   | 'onOpenRotationModal'
   | 'passkeySupported'
   | 'passkeyEnrolled'
@@ -390,13 +373,20 @@ function SecuritySettingsSection({
   unblockedContacts: Contact[];
   onToggleBlock: (fingerprint: string) => void;
 }) {
-  const [showDryRun, setShowDryRun] = useState(false);
-  const [dryRunInput, setDryRunInput] = useState('');
-  const [dryRunResult, setDryRunResult] = useState<{ valid: boolean; message: string } | null>(null);
-  const [isCheckingDryRun, setIsCheckingDryRun] = useState(false);
   const [showRevokeForm, setShowRevokeForm] = useState(false);
   const [showPasskeyEnroll, setShowPasskeyEnroll] = useState(false);
   const [passkeySecretInput, setPasskeySecretInput] = useState('');
+  const [copiedFpKey, setCopiedFpKey] = useState('');
+
+  const handleCopyFingerprint = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedFpKey(key);
+      window.setTimeout(() => setCopiedFpKey(''), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
 
   return (
     <div className="ws-settings-list is-clean-rows">
@@ -405,77 +395,77 @@ function SecuritySettingsSection({
         <span className="ws-setting-row-icon" aria-hidden="true">
           <Clock className="w-4 h-4" />
         </span>
-          <div className="ws-setting-copy">
-            <label htmlFor="setting-autolock">Verrouillage auto</label>
-            <p>Ferme la session après inactivité.</p>
-          </div>
-          <select
-            id="setting-autolock"
-            className="ws-setting-select"
-            value={settings.autoLockMinutes}
-            onChange={event =>
-              onUpdateSettings({
-                autoLockMinutes: Number(event.target.value) as 0 | 5 | 15 | 30
-              })
-            }
-          >
-            <option value={0}>Désactivé</option>
-            <option value={5}>5 min</option>
-            <option value={15}>15 min</option>
-            <option value={30}>30 min</option>
-          </select>
+        <div className="ws-setting-copy">
+          <label htmlFor="setting-autolock">Verrouillage auto</label>
+          <p>Ferme la session après inactivité.</p>
         </div>
+        <select
+          id="setting-autolock"
+          className="ws-setting-select"
+          value={settings.autoLockMinutes}
+          onChange={event =>
+            onUpdateSettings({
+              autoLockMinutes: Number(event.target.value) as 0 | 5 | 15 | 30
+            })
+          }
+        >
+          <option value={0}>Désactivé</option>
+          <option value={5}>5 min</option>
+          <option value={15}>15 min</option>
+          <option value={30}>30 min</option>
+        </select>
+      </div>
 
-        <SettingsToggleRow
-          id="setting-autolock-hidden"
-          icon={<Lock className="w-4 h-4" />}
-          title="Verrouiller si onglet masqué"
-          description="Protège dès que l’onglet passe en arrière-plan."
-          checked={settings.autoLockOnHidden}
-          onToggle={value => onUpdateSettings({ autoLockOnHidden: value })}
-        />
+      <SettingsToggleRow
+        id="setting-autolock-hidden"
+        icon={<Lock className="w-4 h-4" />}
+        title="Verrouiller si onglet masqué"
+        description="Protège dès que l’onglet passe en arrière-plan."
+        checked={settings.autoLockOnHidden}
+        onToggle={value => onUpdateSettings({ autoLockOnHidden: value })}
+      />
 
-        <div className="ws-setting-line">
-          <span className="ws-setting-row-icon" aria-hidden="true">
-            <Copy className="w-4 h-4" />
-          </span>
-          <div className="ws-setting-copy">
-            <label htmlFor="setting-clipboard-clear">Effacement presse-papiers</label>
-            <p>Efface après copie sensible (selon navigateur).</p>
-          </div>
-          <select
-            id="setting-clipboard-clear"
-            className="ws-setting-select"
-            value={settings.clipboardAutoClearSeconds}
-            onChange={event =>
-              onUpdateSettings({
-                clipboardAutoClearSeconds: Number(event.target.value) as 0 | 30 | 45 | 90
-              })
-            }
-          >
-            <option value={0}>Désactivé</option>
-            <option value={30}>30 s</option>
-            <option value={45}>45 s</option>
-            <option value={90}>90 s</option>
-          </select>
+      <div className="ws-setting-line">
+        <span className="ws-setting-row-icon" aria-hidden="true">
+          <Copy className="w-4 h-4" />
+        </span>
+        <div className="ws-setting-copy">
+          <label htmlFor="setting-clipboard-clear">Effacement presse-papiers</label>
+          <p>Efface après copie sensible (selon navigateur).</p>
         </div>
+        <select
+          id="setting-clipboard-clear"
+          className="ws-setting-select"
+          value={settings.clipboardAutoClearSeconds}
+          onChange={event =>
+            onUpdateSettings({
+              clipboardAutoClearSeconds: Number(event.target.value) as 0 | 30 | 45 | 90
+            })
+          }
+        >
+          <option value={0}>Désactivé</option>
+          <option value={30}>30 s</option>
+          <option value={45}>45 s</option>
+          <option value={90}>90 s</option>
+        </select>
+      </div>
 
-      <div className="ws-settings-group-label">Accès &amp; sauvegarde</div>
+      <div className="ws-settings-group-label">Accès &amp; biométrie</div>
       <div className="ws-setting-line is-column">
         <div className="ws-setting-row-head">
-            <span className="ws-setting-row-icon" aria-hidden="true">
-              <Fingerprint className="w-4 h-4" />
-            </span>
-            <div className="ws-setting-copy">
-              <strong>Passkey (WebAuthn PRF)</strong>
-              <p>
-                {!passkeySupported
-                  ? 'Indisponible ici. Phrase secrète active.'
-                  : passkeyEnrolled
-                    ? 'Passkey active (phrase secrète conservée en secours).'
-                    : 'Déverrouillage rapide par biométrie.'}
-              </p>
-            </div>
+          <span className="ws-setting-row-icon" aria-hidden="true">
+            <Fingerprint className="w-4 h-4" />
+          </span>
+          <div className="ws-setting-copy">
+            <strong>Passkey (WebAuthn PRF)</strong>
+            <p>
+              {!passkeySupported
+                ? 'Indisponible ici. Phrase secrète active.'
+                : passkeyEnrolled
+                  ? 'Passkey active (phrase secrète conservée en secours).'
+                  : 'Déverrouillage rapide par biométrie.'}
+            </p>
+          </div>
           <div className="ws-inline-actions-pair">
             {passkeySupported && !passkeyEnrolled && (
               <button
@@ -505,7 +495,7 @@ function SecuritySettingsSection({
         {showPasskeyEnroll && !passkeyEnrolled && (
           <div className="fl-dryrun-panel">
             <label htmlFor="setting-passkey-secret" className="ws-setting-hint">
-              Confirmez votre phrase secrète actuelle pour la sceller avec votre Passkey locale :
+              Confirmez votre phrase secrète actuelle pour l’associer à votre Passkey locale :
             </label>
             <input
               id="setting-passkey-secret"
@@ -556,113 +546,6 @@ function SecuritySettingsSection({
         </button>
       </div>
 
-      <div className="ws-setting-line is-column">
-        <div className="ws-setting-row-head">
-          <span className="ws-setting-row-icon" aria-hidden="true">
-            <Download className="w-4 h-4" />
-          </span>
-          <div className="ws-setting-copy">
-            <strong>Kit 24 mots &amp; sauvegarde</strong>
-            <p className="ws-mono-line">
-              {backupMeta
-                ? `Kit actif · Révision #${backupMeta.lastBackupSeq}`
-                : 'Générez vos 24 mots pour sauvegarder votre accès.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="fl-backup-actions-grid">
-          <button
-            type="button"
-            className="ws-action-dark-btn"
-            disabled={isBackupBusy}
-            onClick={() => void onGenerateKit()}
-          >
-            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{backupMeta ? 'Régénérer 24 mots' : 'Générer 24 mots'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="ws-inline-btn"
-            disabled={!backupMeta || isBackupBusy}
-            onClick={onRequestExportVlkBackup}
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Exporter .vlk</span>
-          </button>
-
-          <button
-            type="button"
-            className="ws-inline-btn"
-            disabled={!backupMeta || isBackupBusy}
-            onClick={onRequestUploadRemoteBackup}
-          >
-            <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sauvegarde en ligne</span>
-          </button>
-
-          <button
-            type="button"
-            className={`ws-inline-btn${showDryRun ? ' is-active' : ''}`}
-            disabled={!backupMeta || isBackupBusy}
-            onClick={() => {
-              setShowDryRun(prev => !prev);
-              setDryRunResult(null);
-            }}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tester 24 mots</span>
-          </button>
-        </div>
-
-        {showDryRun && (
-          <div className="fl-dryrun-panel">
-            <label htmlFor="setting-dryrun-mnemonic" className="ws-setting-hint">
-              Test hors ligne (rien n’est enregistré) :
-            </label>
-            <textarea
-              id="setting-dryrun-mnemonic"
-              rows={2}
-              className="cyber-textarea mono"
-              autoComplete="off"
-              spellCheck={false}
-              value={dryRunInput}
-              onChange={event => setDryRunInput(event.target.value)}
-              placeholder="Saisissez vos 24 mots séparés par des espaces…"
-            />
-            <div className="ws-inline-actions-pair">
-              <button
-                type="button"
-                className="ws-action-dark-btn"
-                disabled={isCheckingDryRun || !dryRunInput.trim()}
-                onClick={async () => {
-                  setIsCheckingDryRun(true);
-                  try {
-                    const res = await onVerifyKitDryRun(dryRunInput);
-                    setDryRunResult(res);
-                    if (res.valid) setDryRunInput('');
-                  } finally {
-                    setIsCheckingDryRun(false);
-                  }
-                }}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isCheckingDryRun ? 'Vérification…' : 'Vérifier'}</span>
-              </button>
-            </div>
-            {dryRunResult && (
-              <p className={`fl-dryrun-status${dryRunResult.valid ? ' is-ok' : ' is-err'}`} role="status">
-                {dryRunResult.message}
-              </p>
-            )}
-          </div>
-        )}
-
-        {backupNotice && <p className="ws-profile-photo-note" role="status">{backupNotice}</p>}
-        {backupError && <p className="recovery-error" role="alert">{backupError}</p>}
-      </div>
-
       <div className="ws-settings-group-label">Urgence &amp; blocage</div>
       <div className="ws-setting-line is-column">
         <div className="ws-setting-row-head">
@@ -671,7 +554,7 @@ function SecuritySettingsSection({
           </span>
           <div className="ws-setting-copy">
             <strong>Révocation &amp; Urgence</strong>
-            <p>Code d’urgence, renouvellement ou révocation.</p>
+            <p>Code de révocation, renouvellement ou blocage.</p>
           </div>
         </div>
 
@@ -704,6 +587,8 @@ function SecuritySettingsSection({
           </button>
         </div>
 
+        {backupNotice && <p className="ws-profile-photo-note" role="status">{backupNotice}</p>}
+        {backupError && <p className="recovery-error" role="alert">{backupError}</p>}
         {recoveryNotice && <p className="ws-profile-photo-note" role="status">{recoveryNotice}</p>}
 
         {showRevokeForm && (
@@ -803,6 +688,101 @@ function SecuritySettingsSection({
           )}
         </div>
       )}
+
+      {(profil || contacts.length > 0) && (
+        <details className="ws-tech-details">
+          <summary className="ws-tech-details-summary">
+            <span className="ws-tech-details-title">
+              <KeyRound className="w-4 h-4" aria-hidden="true" />
+              <span>Détails techniques &amp; vérification des contacts</span>
+            </span>
+            <ChevronDown className="w-4 h-4 ws-tech-details-chevron" aria-hidden="true" />
+          </summary>
+
+          <div className="ws-tech-details-body">
+            {profil && (
+              <div className="ws-tech-row">
+                <div className="ws-tech-row-info">
+                  <strong>Mon identifiant technique</strong>
+                  <span className="ws-tech-mono">
+                    Code : {profil.sasCode}
+                    {profil.empreinte ? ` · ${profil.empreinte.slice(0, 10)}…${profil.empreinte.slice(-6)}` : ''}
+                  </span>
+                </div>
+                {profil.empreinte && (
+                  <button
+                    type="button"
+                    className="ws-inline-btn"
+                    onClick={() => void handleCopyFingerprint('self', profil.empreinte)}
+                  >
+                    {copiedFpKey === 'self' ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedFpKey === 'self' ? 'Copié' : 'Copier'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {contacts.length > 0 && (
+              <ul className="ws-tech-contact-list" aria-label="Vérification technique des contacts">
+                {contacts.map(contact => {
+                  const key = `contact:${contact.id}`;
+                  const shortFp = `${contact.empreinte.slice(0, 10)}…${contact.empreinte.slice(-6)}`;
+                  return (
+                    <li key={contact.id} className="ws-tech-row">
+                      <div className="ws-tech-row-info">
+                        <span className="ws-tech-contact-name">
+                          <strong>{contact.name}</strong>
+                          {contact.verifiedOutOfBand && (
+                            <span className="ws-tech-verified-tag">
+                              <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                              <span>Vérifié</span>
+                            </span>
+                          )}
+                        </span>
+                        <span className="ws-tech-mono">
+                          Code : {contact.sasCode} · {shortFp}
+                        </span>
+                      </div>
+
+                      <div className="ws-tech-row-actions">
+                        <button
+                          type="button"
+                          className="ws-inline-btn"
+                          onClick={() => void handleCopyFingerprint(key, contact.empreinte)}
+                          title="Copier l’empreinte"
+                          aria-label={`Copier l’empreinte de ${contact.name}`}
+                        >
+                          {copiedFpKey === key ? (
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                        {onToggleContactVerified && (
+                          <button
+                            type="button"
+                            className={`ws-inline-btn${contact.verifiedOutOfBand ? '' : ' is-active'}`}
+                            onClick={() =>
+                              void onToggleContactVerified(contact.id, !contact.verifiedOutOfBand)
+                            }
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{contact.verifiedOutOfBand ? 'Retirer' : 'Confirmer'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -847,6 +827,29 @@ function ApplicationVaultSettingsSection({
 
   return (
     <div className="ws-settings-list is-clean-rows">
+      <div className="ws-settings-group-label">Apparence de l’espace</div>
+      <div className="ws-setting-line is-column">
+        <div className="ws-setting-row-head">
+          <span className="ws-setting-row-icon" aria-hidden="true">
+            <Palette className="w-4 h-4" />
+          </span>
+          <div className="ws-setting-copy">
+            <strong>Fond de discussion</strong>
+            <p>Personnalisez l’arrière-plan avec un thème ou votre photo.</p>
+          </div>
+        </div>
+        <WallpaperPicker
+          selected={settings.chatWallpaper}
+          customImageUrl={settings.customWallpaperDataUrl}
+          onSelect={(chatWallpaper, customDataUrl) =>
+            onUpdateSettings({
+              chatWallpaper,
+              ...(customDataUrl !== undefined ? { customWallpaperDataUrl: customDataUrl } : {})
+            })
+          }
+        />
+      </div>
+
       <div className="ws-settings-group-label">Application &amp; stockage</div>
       <div className="ws-setting-line">
         <span className="ws-setting-row-icon" aria-hidden="true">
@@ -854,7 +857,7 @@ function ApplicationVaultSettingsSection({
         </span>
         <div className="ws-setting-copy">
           <strong>Application hors ligne</strong>
-          <p>Installez FASOLOCK sur votre appareil.</p>
+          <p>Installez FASOLOCK sur votre téléphone ou ordinateur.</p>
         </div>
         <PWAInstallButton
           className="ws-action-dark-btn"
@@ -968,30 +971,24 @@ export function SettingsPanel(props: SettingsPanelProps) {
     SETTINGS_SECTIONS.find(item => item.id === normalizedSection) ?? SETTINGS_SECTIONS[0];
 
   return (
-    <div className="ws-tab-grid ws-tab-grid--menu">
-      <nav className="ws-tab-card ws-settings-nav-card" aria-label="Catégories des paramètres">
-        <div className="ws-settings-menu-list">
-          {SETTINGS_SECTIONS.map(section => {
-            const isActive = section.id === normalizedSection;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => props.onSelectSection(section.id)}
-                className={`ws-settings-nav-item${isActive ? ' active' : ''}`}
-                aria-current={isActive ? 'true' : undefined}
-              >
-                <span className="ws-settings-nav-icon">{renderSectionIcon(section.id)}</span>
-                <span className="ws-settings-nav-copy">
-                  <strong className="ws-settings-title-full">{section.title}</strong>
-                  <strong className="ws-settings-title-short">{section.mobileTitle}</strong>
-                  <small>{section.subtitle}</small>
-                </span>
-                <ChevronRight className="w-4 h-4 ws-settings-nav-chevron" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
+    <div className="ws-tab-grid ws-tab-grid--menu ws-tab-grid--settings-top">
+      <nav className="fl-settings-top-tabs" aria-label="Catégories des paramètres" role="tablist">
+        {SETTINGS_SECTIONS.map(section => {
+          const isActive = section.id === normalizedSection;
+          return (
+            <button
+              key={section.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => props.onSelectSection(section.id)}
+              className={`fl-settings-top-tab${isActive ? ' active' : ''}`}
+            >
+              <span className="fl-settings-top-tab-icon">{renderSectionIcon(section.id)}</span>
+              <span className="fl-settings-top-tab-label">{section.title}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div className="ws-tab-card" role="region" aria-label={activeMeta.title}>
@@ -1039,17 +1036,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
               isRevokingIdentity={props.isRevokingIdentity}
               onRevokeIdentity={props.onRevokeIdentity}
               contacts={props.contacts}
+              onToggleContactVerified={props.onToggleContactVerified}
               blockedContacts={blockedContacts}
               unblockedContacts={unblockedContacts}
               onToggleBlock={handleToggleBlock}
-              backupMeta={props.backupMeta}
               isBackupBusy={props.isBackupBusy}
               backupNotice={props.backupNotice}
               backupError={props.backupError}
-              onGenerateKit={props.onGenerateKit}
-              onRequestExportVlkBackup={props.onRequestExportVlkBackup}
-              onRequestUploadRemoteBackup={props.onRequestUploadRemoteBackup}
-              onVerifyKitDryRun={props.onVerifyKitDryRun}
               onOpenRotationModal={props.onOpenRotationModal}
               passkeySupported={props.passkeySupported}
               passkeyEnrolled={props.passkeyEnrolled}

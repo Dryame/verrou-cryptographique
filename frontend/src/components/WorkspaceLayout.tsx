@@ -1,43 +1,24 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Archive,
-  ChevronDown,
-  ChevronRight,
-  HelpCircle,
-  Lock,
   LogOut,
   Menu,
-  Settings,
+  Palette,
   ShieldCheck,
-  Unlock,
   Users,
   X
 } from 'lucide-react';
+import type { WorkspaceWallpaperId } from '../data/settingsStore';
 import {
   WORKSPACE_NAV_SECTIONS,
   WORKSPACE_TAB_CONFIG,
   type WorkspaceTabId
 } from '../data/workspaceNavigation';
 import { FasoLockLogo } from './BrandChrome';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
+import { TabMedallionIcon } from './TabMedallionIcon';
+import { WallpaperPicker } from './WallpaperPicker';
 
 export { WORKSPACE_TAB_CONFIG, type WorkspaceCoreTabId, type WorkspaceTabId } from '../data/workspaceNavigation';
-
-function renderTabIcon(tab: WorkspaceTabId, className = 'w-5 h-5') {
-  switch (tab) {
-    case 'chiffrer':
-      return <Lock className={className} aria-hidden="true" />;
-    case 'dechiffrer':
-      return <Unlock className={className} aria-hidden="true" />;
-    case 'contacts':
-      return <Users className={className} aria-hidden="true" />;
-    case 'coffre':
-      return <Archive className={className} aria-hidden="true" />;
-    case 'parametres':
-      return <Settings className={className} aria-hidden="true" />;
-    case 'aide':
-      return <HelpCircle className={className} aria-hidden="true" />;
-  }
-}
 
 interface WorkspaceTabShellProps {
   tab: WorkspaceTabId;
@@ -45,6 +26,9 @@ interface WorkspaceTabShellProps {
   headerAction?: React.ReactNode;
   displayName: string;
   profilePhoto: string | null;
+  chatWallpaper: WorkspaceWallpaperId;
+  customWallpaperDataUrl: string;
+  onChangeWallpaper: (id: WorkspaceWallpaperId, customDataUrl?: string) => void;
   isSidebarOpen: boolean;
   onOpenSidebar: () => void;
   onCloseSidebar: () => void;
@@ -62,12 +46,22 @@ const MOBILE_BOTTOM_TABS: readonly WorkspaceTabId[] = [
   'parametres'
 ];
 
+const WALLPAPER_TABS: ReadonlySet<WorkspaceTabId> = new Set([
+  'chiffrer',
+  'dechiffrer',
+  'contacts',
+  'coffre'
+]);
+
 export function WorkspaceTabShell({
   tab,
   headerMeta,
   headerAction,
   displayName,
   profilePhoto,
+  chatWallpaper,
+  customWallpaperDataUrl,
+  onChangeWallpaper,
   isSidebarOpen,
   onOpenSidebar,
   onCloseSidebar,
@@ -76,9 +70,15 @@ export function WorkspaceTabShell({
   onLogout,
   children
 }: WorkspaceTabShellProps) {
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [wallpaperMenuOpen, setWallpaperMenuOpen] = useState(false);
   const cfg = WORKSPACE_TAB_CONFIG[tab];
   const headingId = `ws-page-title-${tab}`;
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'U';
+  const isWallpaperTab = WALLPAPER_TABS.has(tab);
+  const appliedWallpaper: WorkspaceWallpaperId = isWallpaperTab ? chatWallpaper : 'classic';
+  const showCustomWallpaper =
+    isWallpaperTab && chatWallpaper === 'custom' && Boolean(customWallpaperDataUrl);
 
   useEffect(() => {
     document.body.classList.toggle('has-sidebar-open', isSidebarOpen);
@@ -97,6 +97,27 @@ export function WorkspaceTabShell({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSidebarOpen, onCloseSidebar]);
+
+  useEffect(() => {
+    if (!wallpaperMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('.ws-wallpaper-popover-wrap')) {
+        setWallpaperMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setWallpaperMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [wallpaperMenuOpen]);
 
   const handleSelectTab = (nextTab: WorkspaceTabId) => {
     onNavigateTab(nextTab);
@@ -139,18 +160,28 @@ export function WorkspaceTabShell({
               {section.tabs.map(itemId => {
                 const item = WORKSPACE_TAB_CONFIG[itemId];
                 const isActive = tab === item.id;
+                const isMainGroup = section.id === 'main';
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectTab(item.id)}
-                    className={`ws-sidebar-item${isActive ? ' active' : ''}`}
+                    className={`ws-sidebar-item${isMainGroup ? ' is-main' : ' is-utility'}${isActive ? ' active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
                   >
+                    <span className="ws-sidebar-item-icon" aria-hidden="true">
+                      <TabMedallionIcon
+                        tab={item.id}
+                        active={isActive}
+                        className={isMainGroup ? 'ws-medallion-svg is-main' : 'ws-medallion-svg is-utility'}
+                      />
+                    </span>
                     <span className="ws-sidebar-item-copy">
                       <span className="ws-sidebar-item-label">{item.sidebarLabel}</span>
+                      {item.sidebarSublabel && (
+                        <span className="ws-sidebar-item-sublabel">{item.sidebarSublabel}</span>
+                      )}
                     </span>
-                    {isActive && <ChevronRight className="w-4 h-4 ws-sidebar-chevron" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -158,26 +189,39 @@ export function WorkspaceTabShell({
           ))}
         </nav>
 
-        <svg
-          className="ws-sidebar-wave-art"
-          viewBox="0 0 260 320"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M-10 155 C60 120 150 185 270 110 L270 330 L-10 330 Z"
-            fill="rgba(16, 108, 56, 0.24)"
-          />
-          <path
-            d="M-10 218 C75 240 165 180 270 205 L270 330 L-10 330 Z"
-            fill="rgba(10, 72, 37, 0.34)"
-          />
-          <path
-            d="M-10 272 C75 268 175 224 270 168 L270 184 C178 240 78 282 -10 286 Z"
-            fill="#e8ad04"
-            fillOpacity="0.88"
-          />
-        </svg>
+        <div className="ws-sidebar-profile-dock">
+          <button
+            type="button"
+            className="ws-sidebar-profile-btn"
+            onClick={() => {
+              onOpenProfile();
+              onCloseSidebar();
+            }}
+            title="Ouvrir mon profil"
+          >
+            <span className="ws-sidebar-profile-avatar" aria-hidden={!profilePhoto}>
+              {profilePhoto ? (
+                <img src={profilePhoto} alt={displayName} className="ws-user-avatar-img" />
+              ) : (
+                <span className="ws-user-avatar-initial">{avatarInitial}</span>
+              )}
+            </span>
+            <span className="ws-sidebar-profile-copy">
+              <strong>{displayName}</strong>
+              <span>Mon profil</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="ws-sidebar-logout-btn"
+            aria-label="Se déconnecter"
+            title="Se déconnecter"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
       </aside>
 
       <div className="ws-content-column">
@@ -201,55 +245,68 @@ export function WorkspaceTabShell({
           </div>
 
           <div className="ws-topbar-actions">
-            <button
-              type="button"
-              className="ws-user-pill"
-              onClick={onOpenProfile}
-              title="Gérer mon profil et ma photo"
-            >
-              <span className="ws-topbar-avatar" aria-hidden={!profilePhoto}>
-                {profilePhoto ? (
-                  <img src={profilePhoto} alt={displayName} className="ws-user-avatar-img" />
-                ) : (
-                  <span className="ws-user-avatar-initial">{avatarInitial}</span>
+            {isWallpaperTab && (
+              <div className="ws-wallpaper-popover-wrap">
+                <button
+                  type="button"
+                  className={`ws-topbar-tool-btn${wallpaperMenuOpen ? ' is-open' : ''}`}
+                  onClick={() => setWallpaperMenuOpen(open => !open)}
+                  aria-expanded={wallpaperMenuOpen}
+                  title="Personnaliser l’arrière-plan"
+                >
+                  <Palette className="w-4 h-4" aria-hidden="true" />
+                  <span className="ws-tool-label">Fond</span>
+                </button>
+
+                {wallpaperMenuOpen && (
+                  <div className="ws-wallpaper-popover" role="dialog" aria-label="Choisir un arrière-plan">
+                    <div className="ws-wallpaper-popover-head">
+                      <strong>Arrière-plan</strong>
+                      <button
+                        type="button"
+                        className="ws-wallpaper-popover-close"
+                        onClick={() => setWallpaperMenuOpen(false)}
+                        aria-label="Fermer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <WallpaperPicker
+                      selected={chatWallpaper}
+                      customImageUrl={customWallpaperDataUrl}
+                      onSelect={onChangeWallpaper}
+                      compact
+                    />
+                  </div>
                 )}
-              </span>
-              <span className="ws-user-pill-copy">
-                <strong className="ws-user-pill-name">{displayName}</strong>
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 ws-user-pill-chev" aria-hidden="true" />
-            </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={onLogout}
-              className="ws-logout-btn"
+              className="ws-logout-btn ws-topbar-mobile-logout"
               aria-label="Se déconnecter"
               title="Se déconnecter"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
-              <span className="ws-logout-label">Se déconnecter</span>
             </button>
           </div>
         </div>
 
-        <section className="ws-workspace-page" aria-labelledby={headingId}>
-          <svg
-            className="ws-canvas-waves-bg"
-            viewBox="0 0 1200 720"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M520 0 C565 185 745 270 1200 225 L1200 0 Z"
-              fill="#e7f3ec"
-              fillOpacity="0.65"
+        <section
+          className={`ws-workspace-page ws-workspace-page--${tab}${showCustomWallpaper ? ' has-custom-wallpaper' : ''}`}
+          data-ws-wallpaper={appliedWallpaper}
+          aria-labelledby={headingId}
+        >
+          {showCustomWallpaper && (
+            <img
+              src={customWallpaperDataUrl}
+              alt=""
+              aria-hidden="true"
+              className="ws-custom-wallpaper-img"
             />
-            <path
-              d="M680 720 C845 645 1030 650 1200 595 L1200 720 Z"
-              fill="#dff0e6"
-              fillOpacity="0.72"
-            />
-          </svg>
+          )}
 
           <header className="ws-page-head">
             <div className="ws-page-head-main">
@@ -276,12 +333,18 @@ export function WorkspaceTabShell({
           <footer className="ws-dashboard-footer" aria-label="Pied de page de l’espace">
             <div className="ws-dashboard-footer-brand">
               <ShieldCheck className="w-4 h-4 ws-footer-shield" aria-hidden="true" />
-              <span>FASOLOCK · Protection locale &amp; confidentialité totale</span>
+              <span>FASOLOCK · Confidentialité locale</span>
             </div>
             <div className="ws-dashboard-footer-meta">
-              <span>© 2026 FASOLOCK</span>
+              <button
+                type="button"
+                className="ws-footer-policy-btn"
+                onClick={() => setPolicyOpen(true)}
+              >
+                Politique de confidentialité
+              </button>
               <span aria-hidden="true">·</span>
-              <span>Souveraineté numérique</span>
+              <span>© 2026 FASOLOCK</span>
             </div>
           </footer>
         </section>
@@ -300,13 +363,15 @@ export function WorkspaceTabShell({
               aria-current={isActive ? 'page' : undefined}
             >
               <span className="ws-mobile-nav-icon" aria-hidden="true">
-                {renderTabIcon(item.id, 'w-[18px] h-[18px]')}
+                <TabMedallionIcon tab={item.id} active={isActive} className="ws-medallion-svg is-mobile" />
               </span>
               <span className="ws-mobile-nav-label">{item.sidebarLabel}</span>
             </button>
           );
         })}
       </nav>
+
+      <PrivacyPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
     </div>
   );
 }

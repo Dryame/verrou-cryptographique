@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Lock,
   MoreVertical,
+  Plus,
   Search,
   Trash2,
   Unlock,
@@ -161,54 +162,56 @@ export function VaultPanel({
 
   return (
     <div className="ws-tab-grid ws-tab-grid--vault">
-      {/* Left Card: Catégories matching bottom-right panel */}
-      <aside className="ws-tab-card fl-vault-cat-card" aria-label="Catégories du coffre">
-        <header className="fl-contacts-subhead">
-          <div className="fl-contacts-subhead-left">
-            <h3>Catégories</h3>
-          </div>
-        </header>
-
-        <div className="fl-vault-cat-list" role="tablist" aria-label="Filtrer par catégorie">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedCategory === 'all'}
-            onClick={() => setSelectedCategory('all')}
-            className={`fl-vault-cat-row${selectedCategory === 'all' ? ' is-selected' : ''}`}
-          >
-            <span className="fl-vault-cat-label">
-              <span>Toutes les catégories</span>
-            </span>
-            <span className="fl-vault-cat-count">{countsByCategory.all}</span>
-          </button>
-
-          {CATEGORY_ORDER.map(category => (
+      <div className="ws-tab-card fl-vault-toolbar" role="region" aria-label="Filtres et actions du coffre">
+        <div className="fl-vault-toolbar-top">
+          <div className="fl-vault-cat-strip" role="tablist" aria-label="Filtrer par catégorie">
             <button
-              key={category}
               type="button"
               role="tab"
-              aria-selected={selectedCategory === category}
-              onClick={() => setSelectedCategory(prev => (prev === category ? 'all' : category))}
-              className={`fl-vault-cat-row${selectedCategory === category ? ' is-selected' : ''}`}
+              aria-selected={selectedCategory === 'all'}
+              onClick={() => setSelectedCategory('all')}
+              className={`fl-vault-filter-pill${selectedCategory === 'all' ? ' is-selected' : ''}`}
             >
-              <span className="fl-vault-cat-label">
-                <span>{CATEGORY_META[category].label}</span>
-              </span>
-              <span className="fl-vault-cat-count">{countsByCategory[category]}</span>
+              <span>Toutes</span>
+              <span className="fl-vault-filter-count">{countsByCategory.all}</span>
             </button>
-          ))}
+
+            {CATEGORY_ORDER.map(category => (
+              <button
+                key={category}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === category}
+                onClick={() => setSelectedCategory(prev => (prev === category ? 'all' : category))}
+                className={`fl-vault-filter-pill${selectedCategory === category ? ' is-selected' : ''}`}
+              >
+                <span>{CATEGORY_META[category].label}</span>
+                <span className="fl-vault-filter-count">{countsByCategory[category]}</span>
+              </button>
+            ))}
+          </div>
+
+          {onProtectPersonalDoc && (
+            <button
+              type="button"
+              className="fl-contacts-add-btn fl-vault-add-btn"
+              onClick={onProtectPersonalDoc}
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Ajouter au coffre</span>
+            </button>
+          )}
         </div>
 
         {entries.length > 0 && (
-          <div className="fl-vault-side-filters">
+          <div className="fl-vault-toolbar-filters">
             <div className="ws-model2-search ws-search-full">
               <Search className="w-4 h-4" aria-hidden="true" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
-                placeholder="Rechercher…"
+                placeholder="Rechercher dans le coffre…"
                 aria-label="Rechercher dans le coffre"
               />
             </div>
@@ -235,32 +238,18 @@ export function VaultPanel({
                 </select>
               </div>
             )}
+
+            <span className="fl-vault-stage-count">
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {filteredEntries.length} {filteredEntries.length > 1 ? 'éléments' : 'élément'}
+              </span>
+            </span>
           </div>
         )}
-      </aside>
+      </div>
 
-      {/* Right Grid: Visual Thumbnail Cards (3 columns matching mockup) */}
       <section className="fl-vault-grid-stage" aria-label="Archives du coffre">
-        {onProtectPersonalDoc && (
-          <div className="fl-vault-stage-banner">
-            <div className="fl-vault-stage-banner-copy">
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <div>
-                <strong>Coffre personnel</strong>
-                <span>Chiffrez un document uniquement pour vous.</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="ws-action-dark-btn"
-              onClick={onProtectPersonalDoc}
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span>Protéger un document</span>
-            </button>
-          </div>
-        )}
-
         {notice && <p className="vault-notice" role="status">{notice}</p>}
 
         {entries.length === 0 ? (
@@ -270,8 +259,8 @@ export function VaultPanel({
               <strong>Aucune archive</strong>
               <p>
                 {autoArchiveOnDecrypt
-                  ? 'Vos éléments protégés et échanges ouverts s’afficheront ici.'
-                  : 'Archivez vos échanges après lecture ou depuis Chiffrer.'}
+                  ? 'Vos éléments protégés et messages reçus s’afficheront ici.'
+                  : 'Ajoutez vos documents ou messages reçus depuis Protéger ou Ouvrir.'}
               </p>
               <div className="fl-vault-empty-actions">
                 <button
@@ -280,7 +269,7 @@ export function VaultPanel({
                   onClick={() => onNavigateTab('dechiffrer')}
                 >
                   <Unlock className="w-4 h-4" aria-hidden="true" />
-                  <span>Déchiffrer un échange</span>
+                  <span>Ouvrir un message reçu</span>
                 </button>
               </div>
             </div>
@@ -298,8 +287,8 @@ export function VaultPanel({
               const title =
                 entry.fileName ||
                 (entry.resolvedCategory === 'message'
-                  ? `Message chiffré ${idx + 1}`
-                  : `Archive chiffrée ${idx + 1}`);
+                  ? `Message protégé ${idx + 1}`
+                  : `Archive protégée ${idx + 1}`);
               const thumb = getThumbBadge(entry);
               const metaLine = entry.sizeBytes
                 ? `${formatFileSize(entry.sizeBytes)} · ${entry.resolvedContact}`
@@ -312,7 +301,7 @@ export function VaultPanel({
                     type="button"
                     className={`fl-vault-thumb is-${thumb.variant}`}
                     onClick={() => onOpenEntry(entry)}
-                    aria-label={`Ouvrir ${title} dans Déchiffrer`}
+                    aria-label={`Ouvrir ${title}`}
                   >
                     {thumb.variant === 'image' ? (
                       <div className="fl-thumb-photo-mock" aria-hidden="true">
@@ -362,7 +351,7 @@ export function VaultPanel({
                               }}
                             >
                               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Copier le bloc</span>
+                              <span>Copier le code</span>
                             </button>
                           )}
                           <button

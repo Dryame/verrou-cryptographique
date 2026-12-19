@@ -1,18 +1,10 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthScreenMode } from '../components/AuthSplitScreen';
+import { syncAndCheckManifestAnchor } from '../crypto/backupRegistry';
 import {
-  restoreFromRemoteBackupServer,
-  syncAndCheckManifestAnchor,
-  uploadEncryptedBackupToServer
-} from '../crypto/backupRegistry';
-import {
-  createVlkBackupBlob,
-  restoreFromVlkBackupFile,
   rotateCompromisedIdentity,
-  type BackupProgressInfo,
-  type IdentityRotationResult,
-  type RestoredBackupResult
+  type IdentityRotationResult
 } from '../crypto/backupService';
 import {
   creerCarteContact,
@@ -27,13 +19,6 @@ import {
   verifierIdentiteLocaleExiste,
   verrouillerSession
 } from '../crypto/identityStore';
-import {
-  generateRecoveryKit,
-  readNonSecretBackupProfileMeta,
-  verifyKitDryRun,
-  type GeneratedRecoveryKit,
-  type NonSecretBackupProfileMeta
-} from '../crypto/recoveryKit';
 import {
   enregistrerIdentite,
   revoquerIdentite,
@@ -134,15 +119,10 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
   const [selfRegistryAlert, setSelfRegistryAlert] = useState<string | null>(null);
   const [anchorAlert, setAnchorAlert] = useState<string | null>(null);
 
-  // Phase 4 state: kit 24 mots, sauvegarde & rotation
-  const [backupMeta, setBackupMeta] = useState<NonSecretBackupProfileMeta | null>(null);
-  const [activeGeneratedKit, setActiveGeneratedKit] = useState<GeneratedRecoveryKit | null>(null);
+  // État renouvellement d’urgence
   const [isBackupBusy, setIsBackupBusy] = useState(false);
-  const [backupProgress, setBackupProgress] = useState<BackupProgressInfo | null>(null);
   const [backupNotice, setBackupNotice] = useState('');
   const [backupError, setBackupError] = useState('');
-  const [restoreProgress, setRestoreProgress] = useState<BackupProgressInfo | null>(null);
-  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [rotationResult, setRotationResult] = useState<IdentityRotationResult | null>(null);
   const [rotationError, setRotationError] = useState('');
 
@@ -159,22 +139,9 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     fileDialogGuardUntilRef.current = Date.now() + 30_000;
   }, []);
 
-  const refreshBackupMeta = useCallback(async (empreinte: string) => {
-    try {
-      const meta = await readNonSecretBackupProfileMeta(empreinte);
-      setBackupMeta(meta);
-    } catch {
-      setBackupMeta(null);
-    }
-  }, []);
-
   const performLocalLock = useCallback((shouldBroadcast: boolean) => {
     onBeforeLock?.();
     const currentFingerprint = profil?.empreinte;
-    if (activeGeneratedKit) {
-      activeGeneratedKit.wipe();
-      setActiveGeneratedKit(null);
-    }
     if (rotationResult?.newKit) {
       rotationResult.newKit.wipe();
       setRotationResult(null);
@@ -192,10 +159,8 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     setHasConfirmedRecoveryCode(false);
     setSelfRegistryAlert(null);
     setAnchorAlert(null);
-    setBackupMeta(null);
     setBackupNotice('');
     setBackupError('');
-    setBackupProgress(null);
     setRotationError('');
     setPasskeyEnrolled(false);
     setIsPasskeyBusy(false);
@@ -209,7 +174,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     if (shouldBroadcast) {
       broadcastTabEvent({ type: 'SESSION_LOCKED', fingerprint: currentFingerprint });
     }
-  }, [activeGeneratedKit, onBeforeLock, profil?.empreinte, rememberUser, rotationResult]);
+  }, [onBeforeLock, profil?.empreinte, rememberUser, rotationResult]);
 
   const handleLogout = useCallback(() => {
     performLocalLock(true);
@@ -402,9 +367,8 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     setShowHome(false);
     setLoginError('');
     onAfterUnlockSuccess?.();
-    await refreshBackupMeta(identity.empreinte);
     void runSecurityAndAnchorChecks(identity);
-  }, [onAfterUnlockSuccess, refreshBackupMeta, rememberUser, runSecurityAndAnchorChecks]);
+  }, [onAfterUnlockSuccess, rememberUser, runSecurityAndAnchorChecks]);
 
   const handleLogin = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -529,184 +493,6 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     setPasskeyNotice('Passkey locale retirée. Votre phrase secrète reste active.');
   }, [sessionUsername]);
 
-  const handleRestoreFromBackup = useCallback(async (params: {
-    source: 'file' | 'remote';
-    file: File | null;
-    mnemonic: string;
-    newPassword: string;
-    newPasswordConfirm: string;
-  }) => {
-    setLoginError('');
-    if (params.newPassword.length < 12) {
-      setLoginError('La nouvelle phrase secrète doit contenir au moins 12 caractères.');
-      return;
-    }
-    if (params.newPassword !== params.newPasswordConfirm) {
-      setLoginError('Les deux phrases secrètes ne correspondent pas.');
-      return;
-    }
-    if (!params.mnemonic.trim()) {
-      setLoginError('Veuillez saisir vos 24 mots de récupération.');
-      return;
-    }
-    if (params.source === 'file' && !params.file) {
-      setLoginError('Veuillez sélectionner votre fichier de sauvegarde.');
-      return;
-    }
-
-    setIsRestoringBackup(true);
-    setRestoreProgress({ stage: 'Initialisation de la restauration…', percent: 5 });
-    try {
-      let restored: RestoredBackupResult;
-      if (params.source === 'file' && params.file) {
-        const bytes = new Uint8Array(await params.file.arrayBuffer());
-        restored = await restoreFromVlkBackupFile({
-          fileBytes: bytes,
-          mnemonic: params.mnemonic,
-          newPassword: params.newPassword,
-          allowOverwrite: true,
-          onProgress: setRestoreProgress
-        });
-      } else {
-        restored = await restoreFromRemoteBackupServer({
-          mnemonic: params.mnemonic,
-          newPassword: params.newPassword,
-          allowOverwrite: true,
-          onProgress: setRestoreProgress
-        });
-      }
-
-      await activateUnlockedSession(restored.unlocked.profil, {
-        settings: restored.settings,
-        photo: restored.profilePhoto
-      });
-      setBackupNotice(
-        `Sauvegarde restaurée : ${restored.restoredContactsCount} contact(s), ${restored.restoredMessagesCount} message(s), ${restored.restoredFilesCount} fichier(s).`
-      );
-    } catch (error) {
-      setLoginError(
-        sanitizeUiErrorMessage(error, 'Échec de la restauration de sauvegarde.')
-      );
-    } finally {
-      setIsRestoringBackup(false);
-      setRestoreProgress(null);
-    }
-  }, [activateUnlockedSession]);
-
-  const handleGenerateNewRecoveryKit = useCallback(async () => {
-    if (!profil) return;
-    setBackupError('');
-    setBackupNotice('');
-    try {
-      if (activeGeneratedKit) {
-        activeGeneratedKit.wipe();
-      }
-      const kit = await generateRecoveryKit();
-      setActiveGeneratedKit(kit);
-    } catch (error) {
-      setBackupError(
-        sanitizeUiErrorMessage(error, 'Impossible de générer le kit 24 mots.')
-      );
-    }
-  }, [activeGeneratedKit, profil]);
-
-  const handleExportVlkBackupWithMnemonic = useCallback(async (mnemonic: string) => {
-    if (!profil) return;
-    setIsBackupBusy(true);
-    setBackupError('');
-    setBackupNotice('');
-    try {
-      const created = await createVlkBackupBlob({
-        profil,
-        mnemonic,
-        settings,
-        profilePhoto,
-        onProgress: setBackupProgress
-      });
-      const url = URL.createObjectURL(created.blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = created.fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      await refreshBackupMeta(profil.empreinte);
-      setBackupNotice(
-        `Sauvegarde locale générée (révision #${created.header.seq}).`
-      );
-    } catch (error) {
-      setBackupError(
-        sanitizeUiErrorMessage(error, 'Impossible d’exporter le fichier de sauvegarde.')
-      );
-      throw error;
-    } finally {
-      setIsBackupBusy(false);
-      setBackupProgress(null);
-    }
-  }, [profil, profilePhoto, refreshBackupMeta, settings]);
-
-  const handleUploadRemoteBackupWithMnemonic = useCallback(async (mnemonic: string) => {
-    if (!profil) return;
-    setIsBackupBusy(true);
-    setBackupError('');
-    setBackupNotice('');
-    try {
-      const uploaded = await uploadEncryptedBackupToServer({
-        profil,
-        mnemonic,
-        settings,
-        profilePhoto,
-        onProgress: setBackupProgress
-      });
-      await refreshBackupMeta(profil.empreinte);
-      setBackupNotice(
-        `Sauvegarde en ligne synchronisée (révision #${uploaded.seq}, ${Math.round(uploaded.totalBytes / 1024)} Ko).`
-      );
-    } catch (error) {
-      setBackupError(
-        sanitizeUiErrorMessage(error, 'Impossible d’envoyer la sauvegarde en ligne.')
-      );
-      throw error;
-    } finally {
-      setIsBackupBusy(false);
-      setBackupProgress(null);
-    }
-  }, [profil, profilePhoto, refreshBackupMeta, settings]);
-
-  const handleVerifyKitDryRun = useCallback(async (mnemonic: string): Promise<{
-    valid: boolean;
-    message: string;
-  }> => {
-    if (!backupMeta) {
-      return {
-        valid: false,
-        message: 'Aucun kit 24 mots confirmé pour ce compte. Générez d’abord votre kit.'
-      };
-    }
-    try {
-      const res = await verifyKitDryRun(
-        mnemonic,
-        backupMeta.backupId,
-        backupMeta.bkSignPubHex
-      );
-      return res.valid
-        ? {
-            valid: true,
-            message: 'Kit 24 mots vérifié avec succès pour ce compte.'
-          }
-        : {
-            valid: false,
-            message: 'Ces 24 mots sont valides mais ne correspondent pas à ce compte.'
-          };
-    } catch (error) {
-      return {
-        valid: false,
-        message: sanitizeUiErrorMessage(error, 'Phrase invalide.')
-      };
-    }
-  }, [backupMeta]);
-
   const handleExecuteIdentityRotation = useCallback(async (newPassword: string) => {
     if (!profil) return;
     setIsBackupBusy(true);
@@ -718,13 +504,13 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
         settings,
         profilePhoto
       });
+      result.newKit.wipe();
       setRotationResult(result);
       setProfil(result.unlocked.profil);
       setPublicCard(result.newPublicCard);
       setSessionUsername(result.unlocked.profil.prenom);
       removePasskeyPrfForUser(result.unlocked.profil.prenom);
       setPasskeyEnrolled(false);
-      await refreshBackupMeta(result.unlocked.profil.empreinte);
       setBackupNotice('Renouvellement effectué : votre nouvel accès est actif.');
       void runSecurityAndAnchorChecks(result.unlocked.profil);
     } catch (error) {
@@ -734,7 +520,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     } finally {
       setIsBackupBusy(false);
     }
-  }, [profil, profilePhoto, refreshBackupMeta, runSecurityAndAnchorChecks, settings]);
+  }, [profil, profilePhoto, runSecurityAndAnchorChecks, settings]);
 
   const handleConfirmRecoveryCode = useCallback(async () => {
     if (!sessionUsername || !hasConfirmedRecoveryCode) return;
@@ -833,33 +619,20 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     handleProfilePhotoChange,
     handleRemoveProfilePhoto,
     handleLogin,
-    handleRestoreFromBackup,
     handleLogout,
     handleConfirmRecoveryCode,
     handleShowRecoveryCode,
     handleRevokeIdentity,
     openSecureSpace,
-    // Phase 4 exports
-    backupMeta,
-    activeGeneratedKit,
-    setActiveGeneratedKit,
-    refreshBackupMeta,
     isBackupBusy,
-    backupProgress,
     backupNotice,
     setBackupNotice,
     backupError,
     setBackupError,
-    restoreProgress,
-    isRestoringBackup,
     rotationResult,
     setRotationResult,
     rotationError,
     setRotationError,
-    handleGenerateNewRecoveryKit,
-    handleExportVlkBackupWithMnemonic,
-    handleUploadRemoteBackupWithMnemonic,
-    handleVerifyKitDryRun,
     handleExecuteIdentityRotation,
     triggerSecurityAndAnchorCheck: () => (profil ? runSecurityAndAnchorChecks(profil) : Promise.resolve()),
     // Phase 3 WebAuthn PRF Passkey

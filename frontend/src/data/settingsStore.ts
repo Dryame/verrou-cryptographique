@@ -6,6 +6,42 @@ export type SettingsSectionId =
 
 export type ShareChannelPreference = 'whatsapp' | 'gmail' | 'copy';
 
+export type WorkspaceWallpaperId =
+  | 'classic'
+  | 'algos'
+  | 'mint'
+  | 'sand'
+  | 'slate'
+  | 'forest'
+  | 'dots'
+  | 'custom';
+
+export interface WorkspaceWallpaperPreset {
+  id: Exclude<WorkspaceWallpaperId, 'custom'>;
+  label: string;
+}
+
+export const WORKSPACE_WALLPAPERS: readonly WorkspaceWallpaperPreset[] = [
+  { id: 'classic', label: 'Clair' },
+  { id: 'algos', label: 'Algos' },
+  { id: 'mint', label: 'Menthe' },
+  { id: 'sand', label: 'Sable' },
+  { id: 'slate', label: 'Ardoise' },
+  { id: 'dots', label: 'Motif' },
+  { id: 'forest', label: 'Forêt' }
+];
+
+const VALID_WALLPAPER_IDS: ReadonlySet<string> = new Set([
+  'classic',
+  'algos',
+  'mint',
+  'sand',
+  'slate',
+  'forest',
+  'dots',
+  'custom'
+]);
+
 export interface WorkspaceUserSettings {
   autoArchiveOnDecrypt: boolean;
   autoArchiveOnEncrypt: boolean;
@@ -20,6 +56,8 @@ export interface WorkspaceUserSettings {
   compactLists: boolean;
   displayName: string;
   blockedContactFingerprints: string[];
+  chatWallpaper: WorkspaceWallpaperId;
+  customWallpaperDataUrl: string;
 }
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceUserSettings = {
@@ -35,7 +73,9 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceUserSettings = {
   securityNotifications: true,
   compactLists: false,
   displayName: '',
-  blockedContactFingerprints: []
+  blockedContactFingerprints: [],
+  chatWallpaper: 'classic',
+  customWallpaperDataUrl: ''
 };
 
 const SETTINGS_STORAGE_PREFIX = 'fasolock_workspace_settings_v1_';
@@ -53,6 +93,18 @@ export function loadWorkspaceSettings(identityFingerprint?: string): WorkspaceUs
     if (!parsed || typeof parsed !== 'object') {
       return { ...DEFAULT_WORKSPACE_SETTINGS };
     }
+    const customWallpaperDataUrl =
+      typeof parsed.customWallpaperDataUrl === 'string' &&
+      parsed.customWallpaperDataUrl.startsWith('data:image/')
+        ? parsed.customWallpaperDataUrl
+        : '';
+    const rawWallpaper =
+      typeof parsed.chatWallpaper === 'string' && VALID_WALLPAPER_IDS.has(parsed.chatWallpaper)
+        ? (parsed.chatWallpaper as WorkspaceWallpaperId)
+        : DEFAULT_WORKSPACE_SETTINGS.chatWallpaper;
+    const chatWallpaper =
+      rawWallpaper === 'custom' && !customWallpaperDataUrl ? 'classic' : rawWallpaper;
+
     return {
       autoArchiveOnDecrypt:
         typeof parsed.autoArchiveOnDecrypt === 'boolean'
@@ -109,7 +161,9 @@ export function loadWorkspaceSettings(identityFingerprint?: string): WorkspaceUs
       displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
       blockedContactFingerprints: Array.isArray(parsed.blockedContactFingerprints)
         ? parsed.blockedContactFingerprints.filter((item): item is string => typeof item === 'string')
-        : []
+        : [],
+      chatWallpaper,
+      customWallpaperDataUrl
     };
   } catch {
     return { ...DEFAULT_WORKSPACE_SETTINGS };

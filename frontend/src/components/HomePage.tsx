@@ -1,27 +1,21 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
-  CheckCircle2,
   ChevronRight,
-  KeyRound,
   Lock,
-  Plus,
-  RefreshCw,
-  Send,
-  ShieldCheck,
   Unlock
 } from 'lucide-react';
 import {
-  CONTACT_CHANNELS,
-  CONTACT_SUPPORT_EMAIL,
   CRYPTO_PILLARS,
   FAQ_ENTRIES,
   SOVEREIGNTY_HIGHLIGHTS,
   WORKFLOW_STEPS,
   publicAsset
 } from '../data/landingContent';
-import heroBgImage from '../assets/images/hero_fasolock_clean_1797452549805.jpg';
+import heroBgImage from '../assets/images/hero_fasolock_phone_clean_1797676410663.jpg';
 import { AppFooter, FasoLockLogo } from './BrandChrome';
+import { GoldMedallionIcon } from './GoldMedallionIcon';
 import { ResilientImage } from './ResilientImage';
 import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
 
@@ -30,24 +24,15 @@ interface HomePageProps {
 }
 
 function renderSovereigntyIcon(icon: 'key' | 'shield' | 'refresh') {
-  switch (icon) {
-    case 'key':
-      return <KeyRound className="w-4 h-4" aria-hidden="true" />;
-    case 'shield':
-      return <ShieldCheck className="w-4 h-4" aria-hidden="true" />;
-    case 'refresh':
-      return <RefreshCw className="w-4 h-4" aria-hidden="true" />;
-  }
+  return <GoldMedallionIcon name={icon} className="fl-gold-medallion-row" />;
+}
+
+function renderPillarIcon(icon: 'lock' | 'shield' | 'file' | 'zap') {
+  return <GoldMedallionIcon name={icon} className="fl-gold-medallion-pillar" />;
 }
 
 export function HomePage({ onOpenLogin }: HomePageProps) {
-  const [contactSenderName, setContactSenderName] = useState('');
-  const [contactSenderEmail, setContactSenderEmail] = useState('');
-  const [contactSubject, setContactSubject] = useState('');
-  const [contactBody, setContactBody] = useState('');
-  const [contactFormError, setContactFormError] = useState('');
-  const [contactFormStatus, setContactFormStatus] = useState('');
-  const [openFaqIds, setOpenFaqIds] = useState<string[]>([FAQ_ENTRIES[0].id]);
+  const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
 
   const allFaqOpen = FAQ_ENTRIES.every(entry => openFaqIds.includes(entry.id));
 
@@ -57,7 +42,7 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
 
   const handleFaqLearnMore = () => {
     if (allFaqOpen) {
-      setOpenFaqIds([FAQ_ENTRIES[0].id]);
+      setOpenFaqIds([]);
       return;
     }
     setOpenFaqIds(FAQ_ENTRIES.map(entry => entry.id));
@@ -65,30 +50,6 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
     if (listEl) {
       listEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  };
-
-  const handleContactSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const nom = contactSenderName.trim();
-    const email = contactSenderEmail.trim();
-    const sujet = contactSubject.trim();
-    const msg = contactBody.trim();
-
-    if (!nom || !email || !sujet || !msg) {
-      setContactFormError('Veuillez renseigner votre nom, votre email, le sujet et votre message.');
-      setContactFormStatus('');
-      return;
-    }
-
-    setContactFormError('');
-    const mailtoBody = `Nom : ${nom}\nEmail : ${email}\n\n${msg}`;
-    const mailtoHref = `mailto:${CONTACT_SUPPORT_EMAIL}?subject=${encodeURIComponent(`[FASOLOCK] ${sujet}`)}&body=${encodeURIComponent(mailtoBody)}`;
-    window.location.href = mailtoHref;
-    setContactFormStatus(`Votre message est prêt dans votre client de messagerie vers ${CONTACT_SUPPORT_EMAIL}.`);
-    setContactSenderName('');
-    setContactSenderEmail('');
-    setContactSubject('');
-    setContactBody('');
   };
 
   return (
@@ -121,14 +82,10 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
           <div className="fl-hero-scrim" aria-hidden="true" />
           <div className="fl-hero-inner">
             <div className="fl-hero-copy">
-              <p className="fl-eyebrow">Souveraineté numérique</p>
               <h1>
                 Vos données.
                 <span>Votre souveraineté.</span>
               </h1>
-              <p>
-                Chiffrez vos messages et fichiers directement sur votre appareil.
-              </p>
               <div className="fl-hero-cta">
                 <button type="button" onClick={onOpenLogin} className="fl-btn-gold">
                   <Unlock className="w-4 h-4" aria-hidden="true" />
@@ -154,12 +111,23 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
 
             <div className="fl-pillars-grid">
               {CRYPTO_PILLARS.map(pillar => (
-                <article key={pillar.id} className="fl-pillar-card">
+                <button
+                  key={pillar.id}
+                  type="button"
+                  className="fl-pillar-card"
+                  onClick={onOpenLogin}
+                >
+                  <span className="fl-pillar-circle-icon" aria-hidden="true">
+                    {renderPillarIcon(pillar.icon)}
+                  </span>
                   <div className="fl-pillar-body">
                     <h3>{pillar.title}</h3>
                     <p>{pillar.description}</p>
                   </div>
-                </article>
+                  <span className="fl-pillar-arrow" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </button>
               ))}
             </div>
           </div>
@@ -220,35 +188,55 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
         </section>
 
         {/* Section 4 : Fonctionnement simple (parcours épuré en 3 étapes) */}
-        <section id="comment-ca-marche" className="fl-section-band fl-band-soft" aria-labelledby="steps-title">
-          <div className="fl-section fl-section-framed">
-            <header className="fl-section-heading fl-section-heading-center">
-              <p className="fl-eyebrow is-dark">En 3 étapes</p>
-              <h2 id="steps-title">Simple et immédiat</h2>
+        <section id="comment-ca-marche" className="fl-section-band fl-band-soft fl-steps-band" aria-labelledby="steps-title">
+          <div className="fl-section fl-steps-container">
+            <header className="fl-steps-header">
+              <div className="fl-steps-eyebrow-row">
+                <span className="fl-steps-eyebrow-line" aria-hidden="true" />
+                <span className="fl-steps-eyebrow-badge">EN 3 ÉTAPES</span>
+                <span className="fl-steps-eyebrow-line" aria-hidden="true" />
+              </div>
+              <h2 id="steps-title">
+                Simple et <span>immédiat</span>
+              </h2>
               <p>Créez votre accès et échangez en toute sécurité.</p>
+              <span className="fl-steps-header-bar" aria-hidden="true" />
             </header>
 
             <ol className="fl-steps-grid">
-              {WORKFLOW_STEPS.map(step => (
-                <li key={step.id} className="fl-step-card">
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
+              {WORKFLOW_STEPS.map((step, index) => {
+                const isMiddle = index === 1;
+                const ctaLabel =
+                  index === 0
+                    ? 'Créer un compte'
+                    : index === 1
+                      ? 'Confirmer un contact'
+                      : 'Se connecter';
 
-                  <div className="fl-step-footer">
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    <span>{step.outcome}</span>
-                  </div>
-                </li>
-              ))}
+                return (
+                  <li
+                    key={step.id}
+                    className={`fl-step-card${isMiddle ? ' is-featured' : ''}`}
+                  >
+                    <span className="fl-step-circle-badge" aria-hidden="true">
+                      {step.number}
+                    </span>
+                    <div className="fl-step-body">
+                      <h3>{step.title}</h3>
+                      <p>{step.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenLogin}
+                      className={`fl-step-action-btn${isMiddle ? ' is-gold' : ' is-outline'}`}
+                    >
+                      <span>{ctaLabel}</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
             </ol>
-
-            <div className="fl-steps-cta">
-              <button type="button" onClick={onOpenLogin} className="fl-btn-primary">
-                <Unlock className="w-4 h-4" aria-hidden="true" />
-                <span>Ouvrir mon espace</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
           </div>
         </section>
 
@@ -284,10 +272,18 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
               </header>
 
               <div id="faq-accordion-list" className="fl-faq-list">
-                {FAQ_ENTRIES.map(entry => {
+                {FAQ_ENTRIES.map((entry, index) => {
                   const isOpen = openFaqIds.includes(entry.id);
+                  const toneClass =
+                    index === 0
+                      ? 'is-emerald'
+                      : index === 1
+                        ? 'is-forest'
+                        : index === 2
+                          ? 'is-jade'
+                          : 'is-gold';
                   return (
-                    <details key={entry.id} className="fl-faq-item" open={isOpen}>
+                    <details key={entry.id} className={`fl-faq-item ${toneClass}`} open={isOpen}>
                       <summary
                         className="fl-faq-summary"
                         onClick={event => {
@@ -295,10 +291,9 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
                           toggleFaqItem(entry.id);
                         }}
                       >
-                        <span className="fl-faq-num">{entry.number}</span>
                         <span className="fl-faq-question">{entry.question}</span>
                         <span className="fl-faq-toggle" aria-hidden="true">
-                          <Plus className="w-4 h-4" />
+                          <ChevronRight className="w-4 h-4" />
                         </span>
                       </summary>
                       <div className="fl-faq-answer">
@@ -312,101 +307,6 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 6 : Contactez-nous */}
-        <section id="contactez-nous" className="fl-section-band fl-band-soft" aria-labelledby="contact-section-title">
-          <div className="fl-section fl-section-framed fl-contact-section">
-            <header className="fl-section-heading fl-section-heading-center">
-              <p className="fl-eyebrow is-dark">Contact</p>
-              <h2 id="contact-section-title">Nous écrire</h2>
-              <p>Une question ? Contactez notre équipe.</p>
-            </header>
-
-            <div className="fl-contact-grid">
-              <aside className="fl-contact-info-card" aria-label="Coordonnées directes">
-                {CONTACT_CHANNELS.map(channel => (
-                  <div key={channel.id} className="fl-contact-info-item">
-                    <div>
-                      <h3>{channel.label}</h3>
-                      {channel.href ? (
-                        <a
-                          href={channel.href}
-                          {...(channel.href.startsWith('http')
-                            ? { target: '_blank', rel: 'noopener noreferrer' }
-                            : {})}
-                        >
-                          {channel.value}
-                        </a>
-                      ) : (
-                        <p>{channel.value}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </aside>
-
-              <form className="fl-contact-form-card" onSubmit={handleContactSubmit} noValidate>
-                <div className="fl-contact-row-2">
-                  <div className="fl-contact-field">
-                    <label htmlFor="contact-name">Nom</label>
-                    <input
-                      id="contact-name"
-                      type="text"
-                      className="cyber-input"
-                      placeholder="Votre nom"
-                      value={contactSenderName}
-                      onChange={e => setContactSenderName(e.target.value)}
-                    />
-                  </div>
-                  <div className="fl-contact-field">
-                    <label htmlFor="contact-email">Email</label>
-                    <input
-                      id="contact-email"
-                      type="email"
-                      className="cyber-input"
-                      placeholder="votre@email.com"
-                      value={contactSenderEmail}
-                      onChange={e => setContactSenderEmail(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="fl-contact-field">
-                  <label htmlFor="contact-subject">Sujet</label>
-                  <input
-                    id="contact-subject"
-                    type="text"
-                    className="cyber-input"
-                    placeholder="Objet"
-                    value={contactSubject}
-                    onChange={e => setContactSubject(e.target.value)}
-                  />
-                </div>
-
-                <div className="fl-contact-field">
-                  <label htmlFor="contact-message">Message</label>
-                  <textarea
-                    id="contact-message"
-                    rows={4}
-                    className="cyber-textarea"
-                    placeholder="Votre message..."
-                    value={contactBody}
-                    onChange={e => setContactBody(e.target.value)}
-                  />
-                </div>
-
-                {contactFormError && <p className="auth-error" role="alert">{contactFormError}</p>}
-                {contactFormStatus && <p className="recovery-notice" role="status">{contactFormStatus}</p>}
-
-                <div>
-                  <button type="submit" className="fl-btn-primary">
-                    <Send className="w-4 h-4" aria-hidden="true" />
-                    <span>Envoyer</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </section>
       </main>
 
       <AppFooter />

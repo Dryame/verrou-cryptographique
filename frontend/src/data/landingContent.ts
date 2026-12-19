@@ -44,11 +44,6 @@ export interface ContactChannel {
   icon: 'map' | 'phone' | 'mail';
 }
 
-export interface FooterLink {
-  label: string;
-  href: string;
-}
-
 export const CONTACT_SUPPORT_EMAIL = 'yameogoid.99@gmail.com';
 
 export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
@@ -81,7 +76,7 @@ export const CRYPTO_PILLARS: readonly CryptoPillar[] = [
     number: '04',
     kicker: 'Autonomie',
     title: 'Maîtrise totale',
-    description: 'Code SAS, coffre local et kit 24 mots.',
+    description: 'Code de confirmation, coffre local et accès autonome.',
     icon: 'zap'
   }
 ];
@@ -102,13 +97,13 @@ export const SOVEREIGNTY_HIGHLIGHTS: readonly SovereigntyHighlight[] = [
   },
   {
     id: 'sas-verification',
-    label: 'Vérification mutuelle par code SAS',
+    label: 'Vérification mutuelle par code de confirmation',
     href: '#comment-ca-marche',
     icon: 'shield'
   },
   {
     id: 'offline-recovery',
-    label: 'Récupération et révocation autonomes',
+    label: 'Renouvellement et révocation autonomes',
     href: '#faq',
     icon: 'refresh'
   }
@@ -120,7 +115,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     number: '01',
     phase: 'Accès',
     title: 'Créez votre profil',
-    description: 'Définissez votre accès et sauvegardez vos 24 mots.',
+    description: 'Définissez votre identifiant et votre phrase secrète.',
     outcome: 'Coffre prêt en local',
     icon: 'key'
   },
@@ -128,8 +123,8 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     id: 'exchange-cards',
     number: '02',
     phase: 'Contacts',
-    title: 'Vérifiez vos proches',
-    description: 'Scannez un QR Code et validez le code SAS.',
+    title: 'Confirmez vos proches',
+    description: 'Scannez un QR Code et validez le code de confirmation.',
     outcome: 'Identité confirmée',
     icon: 'users'
   },
@@ -137,7 +132,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     id: 'encrypt-archive',
     number: '03',
     phase: 'Échanges',
-    title: 'Chiffrez et archivez',
+    title: 'Protégez et archivez',
     description: 'Protégez vos messages et documents en un geste.',
     outcome: 'Envois scellés & coffre',
     icon: 'lock'
@@ -174,7 +169,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     number: '04',
     question: 'Que faire en cas de perte d’appareil ?',
     answer:
-      'Utilisez votre kit 24 mots ou votre code de révocation dans Paramètres > Sécurité.',
+      'Utilisez votre code de révocation ou le renouvellement d’urgence dans Paramètres > Sécurité.',
     icon: 'key'
   }
 ];
@@ -209,8 +204,3 @@ export const CONTACT_INFO = {
   email: CONTACT_SUPPORT_EMAIL,
   emailHref: `mailto:${CONTACT_SUPPORT_EMAIL}`
 } as const;
-
-export const FOOTER_RESOURCE_LINKS: readonly FooterLink[] = [
-  { label: 'Garanties', href: '#fonctionnalites' },
-  { label: 'Fonctionnement', href: '#comment-ca-marche' }
-];

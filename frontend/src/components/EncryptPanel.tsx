@@ -1,12 +1,11 @@
 import {
   AlertTriangle,
-  ArrowRight,
-  Check,
-  CheckCircle2,
   ChevronDown,
   FileText,
-  Lock,
+  Image as ImageIcon,
   MessageSquare,
+  Paperclip,
+  Send,
   ShieldCheck,
   UploadCloud,
   User,
@@ -117,32 +116,48 @@ export function EncryptPanel({
       : selectedRecipientContact?.name;
 
   return (
-    <div className="ws-tab-grid ws-tab-grid--encrypt">
-      <div className="ws-tab-card fl-encrypt-main-card">
-        <div className="ws-form-flow">
-          {/* Étape 1 : Destinataire */}
-          <section className="ws-flow-section" aria-label="Choisir un destinataire">
-            <div className="ws-section-header fl-step-title-row">
-              <span className="ws-step-badge">1</span>
-              <div className="fl-step-heading-copy">
-                <label htmlFor="encrypt-recipient-select">Choisir un destinataire</label>
-                <span>Sélectionnez un contact de confiance</span>
-              </div>
-            </div>
-
+    <div className="ws-tab-grid ws-tab-grid--encrypt ws-tab-grid--single fl-chat-grid">
+      {cipherOutput ? (
+        <EncryptionPreviewStudio
+          senderName={activeDisplayName}
+          recipientName={previewRecipientName}
+          selectedMode={encryptMode}
+          cipherOutput={cipherOutput}
+          encryptCount={encryptCount}
+          encryptedAttachment={encryptedAttachment}
+          isFileEnvelope={isEncryptedFileEnvelope}
+          canNativeShareFile={canNativeShareFile}
+          onNativeShareFile={() => void onNativeShareFile()}
+          showCiphertext={showCiphertext}
+          onToggleCiphertext={onToggleCiphertext}
+          onNewEncrypt={onClearCipherResult}
+          copied={copied}
+          onCopy={onCopy}
+          onShareWhatsApp={onShareWhatsApp}
+          onShareGmail={onShareGmail}
+          cipherArchived={cipherArchived}
+          isSavingVaultEntry={isSavingVaultEntry}
+          onSaveEncryptedToVault={onSaveEncryptedToVault}
+          autoArchiveOnEncrypt={autoArchiveOnEncrypt}
+        />
+      ) : (
+        <div className="fl-chat-shell">
+          <div className="fl-chat-header-bar">
+            <label htmlFor="encrypt-recipient-select" className="fl-composer-to-label">
+              À :
+            </label>
             <div className="fl-recipient-bar">
-              <div className="fl-recipient-select-box">
+              <div className="fl-recipient-select-box fl-chat-glass-control">
                 <User className="w-4 h-4 fl-recipient-icon" aria-hidden="true" />
                 <select
                   id="encrypt-recipient-select"
-                  value={selectedRecipient}
+                  value={selectedRecipient || SELF_RECIPIENT_ID}
                   onChange={event => {
                     onSelectRecipient(event.target.value);
                     onClearCipherResult();
                   }}
                   className="fl-recipient-native-select"
                 >
-                  <option value="">Sélectionnez un destinataire</option>
                   <option value={SELF_RECIPIENT_ID}>
                     Moi-même ({activeDisplayName})
                   </option>
@@ -152,47 +167,24 @@ export function EncryptPanel({
                     </option>
                   ))}
                 </select>
-
-                {isSelfRecipient && (
-                  <span className="fl-recipient-status-pill is-verified">
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Coffre local</span>
-                  </span>
-                )}
-                {selectedRecipientContact && (
-                  <span
-                    className={`fl-recipient-status-pill ${isRecipientVerified ? 'is-verified' : 'is-pending'}`}
-                  >
-                    {isRecipientVerified ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Contact vérifié</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>À confirmer</span>
-                      </>
-                    )}
-                  </span>
-                )}
-
                 <ChevronDown className="w-4 h-4 fl-recipient-chevron" aria-hidden="true" />
               </div>
 
               <button
                 type="button"
-                className="fl-mes-contacts-btn"
+                className="fl-mes-contacts-btn fl-chat-glass-control"
                 onClick={onOpenContacts}
               >
                 <Users className="w-4 h-4" aria-hidden="true" />
-                <span>Mes contacts</span>
+                <span>Contacts</span>
               </button>
             </div>
+          </div>
 
+          <div className="fl-chat-stage">
             {unblockedContacts.length === 0 && (
-              <p className="ws-setting-hint">
-                Aucun correspondant actif pour l’instant.{' '}
+              <p className="fl-chat-floating-hint">
+                Aucun contact pour l’instant.{' '}
                 <button type="button" className="fl-inline-text-action" onClick={onOpenContacts}>
                   Ajouter un contact
                 </button>
@@ -200,15 +192,14 @@ export function EncryptPanel({
             )}
 
             {needsOutOfBandVerify && selectedRecipientContact && (
-              <div className="fl-oob-warning-box" role="alert">
+              <div className="fl-oob-warning-box fl-chat-floating-card" role="alert">
                 <div className="fl-oob-warning-head">
                   <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                  <span>Vérifiez le code SAS de {selectedRecipientContact.name}</span>
+                  <span>Confirmez {selectedRecipientContact.name} avant le premier envoi</span>
                 </div>
                 <p>
-                  Comparez ce code avec votre contact avant le premier envoi :
+                  Code de vérification : <code className="fl-oob-sas-inline">{selectedRecipientContact.sasCode}</code>
                 </p>
-                <code className="fl-oob-sas-code">{selectedRecipientContact.sasCode}</code>
                 <div className="fl-oob-actions">
                   <button
                     type="button"
@@ -216,76 +207,20 @@ export function EncryptPanel({
                     onClick={() => void onConfirmContactVerified(selectedRecipientContact.id)}
                   >
                     <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                    <span>Confirmer le code</span>
+                    <span>Confirmer ce contact</span>
                   </button>
                 </div>
               </div>
             )}
-          </section>
-
-          {/* Étape 2 : Type & contenu */}
-          <section className="ws-flow-section is-last" aria-label="Sélectionner le type et saisir votre contenu">
-            <div className="ws-section-header fl-step-title-row">
-              <span className="ws-step-badge">2</span>
-              <div className="fl-step-heading-copy">
-                <label htmlFor="encrypt-message-input">Sélectionner le type et saisir votre contenu</label>
-                <span>Choisissez le type de contenu à protéger</span>
-              </div>
-            </div>
-
-            <div className="fl-type-selector-grid" role="group" aria-label="Type de contenu à chiffrer">
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeMode('message');
-                  onClearAttachedFile();
-                  onClearCipherResult();
-                }}
-                className={`fl-type-card${encryptMode === 'message' ? ' is-active' : ''}`}
-                aria-pressed={encryptMode === 'message'}
-              >
-                <span className="fl-type-card-check" aria-hidden="true">
-                  {encryptMode === 'message' && <Check className="w-3 h-3" />}
-                </span>
-                <MessageSquare className="w-4 h-4 fl-type-card-glyph" aria-hidden="true" />
-                <strong>Message</strong>
-                <span>Écrire un message sécurisé</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeMode('file');
-                  onClearCipherResult();
-                }}
-                className={`fl-type-card${encryptMode === 'file' ? ' is-active' : ''}`}
-                aria-pressed={encryptMode === 'file'}
-              >
-                <span className="fl-type-card-check" aria-hidden="true">
-                  {encryptMode === 'file' && <Check className="w-3 h-3" />}
-                </span>
-                <FileText className="w-4 h-4 fl-type-card-glyph" aria-hidden="true" />
-                <strong>Fichier</strong>
-                <span>Joindre un fichier à chiffrer</span>
-              </button>
-            </div>
 
             {encryptMode === 'file' && (
-              <>
-                <label className={`ws-dropzone-centered is-compact${attachedFile ? ' has-file' : ''}`}>
+              <div className="fl-chat-file-stage">
+                <label className={`ws-dropzone-centered fl-chat-transparent-dropzone${attachedFile ? ' has-file' : ''}`}>
                   <span className="ws-dropzone-centered-icon" aria-hidden="true">
-                    <UploadCloud className="w-5 h-5" />
+                    <UploadCloud className="w-6 h-6" />
                   </span>
-                  <strong>Déposez votre fichier ici</strong>
-                  <span>ou cliquez pour parcourir</span>
-                  <div className="fl-format-list" aria-hidden="true">
-                    <span>PDF</span>
-                    <span>DOC</span>
-                    <span>DOCX</span>
-                    <span>TXT</span>
-                    <span>JPG</span>
-                    <span>PNG</span>
-                  </div>
+                  <strong>Déposez un fichier ici</strong>
+                  <span>ou touchez pour choisir</span>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -297,60 +232,47 @@ export function EncryptPanel({
                 </label>
 
                 {attachedFile && (
-                  <div className="fl-attached-file-pill">
-                    <span className="fl-attached-file-badge" aria-hidden="true">
-                      <FileText className="w-4 h-4" />
-                    </span>
-                    <div className="fl-attached-file-meta">
-                      <strong>{attachedFile.name}</strong>
-                      <span>{formatFileSize(attachedFile.size)}</span>
+                  <div className="fl-chat-attached-wrap">
+                    <div className="fl-attached-file-pill fl-chat-glass-card">
+                      <span className="fl-attached-file-badge" aria-hidden="true">
+                        {attachedPreviewKind === 'image' ? (
+                          <ImageIcon className="w-4 h-4" />
+                        ) : (
+                          <FileText className="w-4 h-4" />
+                        )}
+                      </span>
+                      <div className="fl-attached-file-meta">
+                        <strong>{attachedFile.name}</strong>
+                        <span>{formatFileSize(attachedFile.size)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="fl-attached-file-remove"
+                        onClick={() => {
+                          onClearAttachedFile();
+                          onClearCipherResult();
+                        }}
+                        aria-label="Retirer le fichier joint"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="fl-attached-file-remove"
-                      onClick={() => {
-                        onClearAttachedFile();
-                        onClearCipherResult();
-                      }}
-                      aria-label="Retirer le fichier joint"
-                    >
-                      <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+
+                    {attachedPreviewKind === 'image' && attachedPreviewUrl && (
+                      <div className="ws-preview-sheet-image fl-inline-draft-preview fl-chat-image-preview">
+                        <img src={attachedPreviewUrl} alt={attachedFile.name} />
+                      </div>
+                    )}
+                    {attachedPreviewKind === 'text' && attachedTextContent && (
+                      <pre className="ws-preview-sheet-text fl-chat-glass-card">{attachedTextContent.slice(0, 900)}</pre>
+                    )}
                   </div>
                 )}
-              </>
+              </div>
             )}
 
-            <div className="ws-message-box fl-clean-message-box">
-              <textarea
-                id="encrypt-message-input"
-                rows={encryptMode === 'file' ? 2 : 4}
-                maxLength={1000}
-                value={message}
-                onChange={event => {
-                  onChangeMessage(event.target.value);
-                  onClearCipherResult();
-                }}
-                placeholder={
-                  encryptMode === 'file'
-                    ? 'Note facultative…'
-                    : 'Votre message ici…'
-                }
-                className="ws-message-textarea"
-              />
-              <span className="ws-char-counter-inside">{message.length}/1000</span>
-            </div>
-
-            <div className="fl-e2e-callout">
-              <ShieldCheck className="w-4 h-4 fl-e2e-callout-icon" aria-hidden="true" />
-              <div className="fl-e2e-callout-copy">
-                <strong>Votre contenu sera chiffré de bout en bout</strong>
-                <span>Seul le destinataire pourra le lire</span>
-              </div>
-            </div>
-
             {cryptoProgress && (
-              <div className="fl-stream-progress-card" role="status" aria-live="polite">
+              <div className="fl-stream-progress-card fl-chat-floating-card" role="status" aria-live="polite">
                 <div className="fl-stream-progress-head">
                   <span>{sanitizeProgressStage(cryptoProgress.stage)} ({cryptoProgress.percent} %)</span>
                   <button type="button" className="fl-stream-cancel-btn" onClick={onCancelProgress}>
@@ -362,57 +284,89 @@ export function EncryptPanel({
             )}
 
             {clipboardNote && (
-              <p className="ws-status-note" role="status">{clipboardNote}</p>
+              <p className="ws-status-note fl-chat-floating-hint" role="status">{clipboardNote}</p>
             )}
-          </section>
+          </div>
+
+          <footer className="fl-chat-composer-dock">
+            <div className="fl-chat-mode-rail" role="group" aria-label="Type d’envoi">
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeMode('message');
+                  onClearAttachedFile();
+                  onClearCipherResult();
+                }}
+                className={`fl-chat-mode-chip${encryptMode === 'message' ? ' is-active' : ''}`}
+                aria-pressed={encryptMode === 'message'}
+                title="Mode message"
+              >
+                <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                <span>Message</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeMode('file');
+                  onClearCipherResult();
+                }}
+                className={`fl-chat-mode-chip${encryptMode === 'file' ? ' is-active' : ''}`}
+                aria-pressed={encryptMode === 'file'}
+                title="Joindre un fichier"
+              >
+                <Paperclip className="w-4 h-4" aria-hidden="true" />
+                <span>Fichier</span>
+              </button>
+            </div>
+
+            <div className="fl-chat-input-bar">
+              <textarea
+                id="encrypt-message-input"
+                rows={1}
+                maxLength={1000}
+                value={message}
+                onChange={event => {
+                  onChangeMessage(event.target.value);
+                  onClearCipherResult();
+                }}
+                placeholder={
+                  encryptMode === 'file'
+                    ? 'Ajouter un commentaire…'
+                    : 'Écrire un message…'
+                }
+                className="fl-chat-textarea"
+                aria-label={encryptMode === 'file' ? 'Commentaire' : 'Message'}
+              />
+
+              {message.length > 0 && (
+                <span className="fl-chat-char-count" aria-live="polite">
+                  {message.length}/1000
+                </span>
+              )}
+
+              <button
+                type="button"
+                disabled={Boolean(cryptoProgress) || needsOutOfBandVerify}
+                onClick={() => void onPerformEncrypt()}
+                className="fl-chat-send-btn"
+                title={needsOutOfBandVerify ? 'Confirmez le contact' : 'Envoyer'}
+                aria-label={
+                  cryptoProgress
+                    ? 'Envoi en cours'
+                    : needsOutOfBandVerify
+                      ? 'Confirmez le contact'
+                      : 'Envoyer'
+                }
+              >
+                <Send className="w-4 h-4" aria-hidden="true" />
+                <span className="fl-chat-send-label">
+                  {cryptoProgress ? 'Envoi…' : 'Envoyer'}
+                </span>
+              </button>
+            </div>
+          </footer>
         </div>
-
-        <footer className="fl-encrypt-card-footer">
-          <button
-            type="button"
-            disabled={Boolean(cryptoProgress) || needsOutOfBandVerify}
-            onClick={() => void onPerformEncrypt()}
-            className="ws-cta-capsule fl-encrypt-main-cta"
-          >
-            <Lock className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {cryptoProgress
-                ? 'Chiffrement…'
-                : needsOutOfBandVerify
-                  ? 'Confirmez le code SAS'
-                  : 'Chiffrer et sécuriser'}
-            </span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </footer>
-      </div>
-
-      <EncryptionPreviewStudio
-        senderName={activeDisplayName}
-        recipientName={previewRecipientName}
-        selectedMode={encryptMode}
-        draftMessage={message}
-        attachedFile={attachedFile}
-        attachedPreviewUrl={attachedPreviewUrl}
-        attachedKind={attachedPreviewKind}
-        attachedTextContent={attachedTextContent}
-        cipherOutput={cipherOutput}
-        encryptCount={encryptCount}
-        encryptedAttachment={encryptedAttachment}
-        isFileEnvelope={isEncryptedFileEnvelope}
-        canNativeShareFile={canNativeShareFile}
-        onNativeShareFile={() => void onNativeShareFile()}
-        showCiphertext={showCiphertext}
-        onToggleCiphertext={onToggleCiphertext}
-        copied={copied}
-        onCopy={onCopy}
-        onShareWhatsApp={onShareWhatsApp}
-        onShareGmail={onShareGmail}
-        cipherArchived={cipherArchived}
-        isSavingVaultEntry={isSavingVaultEntry}
-        onSaveEncryptedToVault={onSaveEncryptedToVault}
-        autoArchiveOnEncrypt={autoArchiveOnEncrypt}
-      />
+      )}
     </div>
   );
 }

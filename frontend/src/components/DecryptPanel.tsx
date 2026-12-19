@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import {
   Archive,
   Check,
@@ -7,23 +6,22 @@ import {
   Download,
   Eye,
   FileText,
-  KeyRound,
   Maximize2,
+  MessageSquare,
+  RotateCcw,
+  ShieldCheck,
   UploadCloud
 } from 'lucide-react';
 import type { EncryptedEnvelopeMeta } from '../hooks/useVault';
 import type { FichierPrevisualisable, PreviewKind } from '../types/workspace';
 import { formatFileSize, sanitizeDownloadFilename } from '../utils/filePreview';
 import { sanitizeProgressStage } from '../utils/uiMessages';
-import { DecryptPadlockArtwork } from './SecurityArtworks';
 
 interface DecryptPanelProps {
   activeDisplayName: string;
   mySasCode: string;
   decryptInput: string;
   onChangeDecryptInput: (value: string) => void;
-  showManualDecryptInput: boolean;
-  onToggleManualInput: () => void;
   isEncryptedFileDragging: boolean;
   onDragStateChange: (dragging: boolean) => void;
   onDropEncryptedFile: (file?: File) => void;
@@ -31,6 +29,7 @@ interface DecryptPanelProps {
   onEncryptedFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onPasteClipboard: () => void;
   onDecrypt: () => void;
+  onResetDecrypted: () => void;
   decryptedText: string | null;
   lastDecryptedMeta: EncryptedEnvelopeMeta | null;
   decryptedFile: FichierPrevisualisable | null;
@@ -51,11 +50,9 @@ interface DecryptPanelProps {
 
 export function DecryptPanel({
   activeDisplayName,
-  mySasCode,
+  mySasCode: _mySasCode,
   decryptInput,
   onChangeDecryptInput,
-  showManualDecryptInput,
-  onToggleManualInput,
   isEncryptedFileDragging,
   onDragStateChange,
   onDropEncryptedFile,
@@ -63,6 +60,7 @@ export function DecryptPanel({
   onEncryptedFileChange,
   onPasteClipboard,
   onDecrypt,
+  onResetDecrypted,
   decryptedText,
   lastDecryptedMeta,
   decryptedFile,
@@ -80,32 +78,19 @@ export function DecryptPanel({
   onCopyText,
   onOpenVault
 }: DecryptPanelProps) {
-  const showManualArea = showManualDecryptInput || Boolean(decryptInput.trim());
-  const readerCardRef = useRef<HTMLElement | null>(null);
-  const prevHasDecryptedRef = useRef(Boolean(decryptedText));
-
-  useEffect(() => {
-    const hasDecrypted = Boolean(decryptedText);
-    if (!prevHasDecryptedRef.current && hasDecrypted && typeof window !== 'undefined' && window.innerWidth <= 1120) {
-      window.requestAnimationFrame(() => {
-        readerCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-    }
-    prevHasDecryptedRef.current = hasDecrypted;
-  }, [decryptedText]);
-
   return (
-    <div className="ws-tab-grid ws-tab-grid--decrypt">
-      <div className="ws-tab-card">
-        <div className="ws-form-flow is-last">
-          <div className="ws-section-header">
-            <span className="ws-step-badge">1</span>
-            <label htmlFor="encrypted-message">Fichier ou lien reçu</label>
+    <div className="ws-tab-grid ws-tab-grid--decrypt ws-tab-grid--single">
+      {!decryptedText ? (
+        <div className="fl-decrypt-transparent-shell">
+          <div className="fl-decrypt-transparent-head">
+            <label htmlFor="encrypted-message" className="fl-decrypt-transparent-label">
+              Coller ou importer un message
+            </label>
             <button
               type="button"
               onClick={onPasteClipboard}
-              className="ws-inline-btn"
-              title="Coller et déchiffrer automatiquement"
+              className="ws-inline-btn fl-chat-glass-control"
+              title="Coller et ouvrir automatiquement"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Coller</span>
@@ -113,7 +98,7 @@ export function DecryptPanel({
           </div>
 
           <label
-            className={`ws-dropzone-centered fl-decrypt-dropzone${isEncryptedFileDragging ? ' is-dragging' : ''}`}
+            className={`ws-dropzone-centered fl-decrypt-dropzone fl-chat-transparent-dropzone${isEncryptedFileDragging ? ' is-dragging' : ''}`}
             onDragOver={event => {
               event.preventDefault();
               onDragStateChange(true);
@@ -130,18 +115,10 @@ export function DecryptPanel({
             }}
           >
             <span className="fl-dropzone-circle-icon" aria-hidden="true">
-              <UploadCloud className="w-7 h-7" />
+              <UploadCloud className="w-6 h-6" />
             </span>
-            <strong>Déposez un fichier protégé</strong>
-            <span>ou cliquez pour parcourir</span>
-            <div className="fl-format-list" aria-hidden="true">
-              <span>PDF</span>
-              <span>DOC</span>
-              <span>DOCX</span>
-              <span>TXT</span>
-              <span>JPG</span>
-              <span>PNG</span>
-            </div>
+            <strong>Déposez un fichier reçu</strong>
+            <span>ou touchez pour choisir</span>
             <input
               type="file"
               accept=".vlk,.txt,text/plain"
@@ -151,46 +128,32 @@ export function DecryptPanel({
             />
           </label>
 
-          <button
-            type="button"
-            className="fl-decrypt-manual-toggle"
-            aria-expanded={showManualArea}
-            onClick={onToggleManualInput}
-          >
-            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{showManualArea ? 'Masquer la saisie' : 'Saisir manuellement'}</span>
-          </button>
-
-          {showManualArea && (
-            <>
-              <div className="ws-message-box is-compact">
-                <span className="ws-message-box-icon" aria-hidden="true">
-                  <KeyRound className="w-4 h-4" />
-                </span>
-                <textarea
-                  id="encrypted-message"
-                  rows={2}
-                  value={decryptInput}
-                  onChange={event => onChangeDecryptInput(event.target.value)}
-                  placeholder="Collez le bloc chiffré ou le lien reçu"
-                  className="ws-message-textarea mono is-compact"
-                  aria-label="Message chiffré à déchiffrer"
-                />
-              </div>
-
+          <div className="fl-decrypt-transparent-input-dock">
+            <div className="fl-chat-input-bar">
+              <MessageSquare className="w-4 h-4 fl-decrypt-bar-icon" aria-hidden="true" />
+              <textarea
+                id="encrypted-message"
+                rows={1}
+                value={decryptInput}
+                onChange={event => onChangeDecryptInput(event.target.value)}
+                placeholder="Ou collez ici un message ou lien reçu…"
+                className="fl-chat-textarea"
+                aria-label="Message ou lien reçu à ouvrir"
+              />
               <button
                 type="button"
                 onClick={onDecrypt}
-                className={`fl-decrypt-mint-btn${decryptInput.trim() ? ' is-ready' : ''}`}
+                disabled={Boolean(cryptoProgress)}
+                className={`fl-chat-send-btn${decryptInput.trim() ? ' is-ready' : ''}`}
               >
                 <Eye className="w-4 h-4" aria-hidden="true" />
-                <span>Déchiffrer</span>
+                <span className="fl-chat-send-label">Ouvrir</span>
               </button>
-            </>
-          )}
+            </div>
+          </div>
 
           {cryptoProgress && (
-            <div className="fl-stream-progress-card" role="status" aria-live="polite">
+            <div className="fl-stream-progress-card fl-chat-floating-card" role="status" aria-live="polite">
               <div className="fl-stream-progress-head">
                 <span>{sanitizeProgressStage(cryptoProgress.stage)} ({cryptoProgress.percent} %)</span>
                 <button type="button" className="fl-stream-cancel-btn" onClick={onCancelProgress}>
@@ -202,54 +165,40 @@ export function DecryptPanel({
           )}
 
           {clipboardNote && (
-            <p className="ws-status-note" role="status">{clipboardNote}</p>
+            <p className="ws-status-note fl-chat-floating-hint" role="status">{clipboardNote}</p>
           )}
         </div>
-      </div>
-
-      {!decryptedText ? (
-        <aside className="ws-tab-card fl-decrypt-showcase" aria-label="Accès sécurisé">
-          <header className="ws-tab-card-head">
-            <div className="ws-tab-card-title">
-              <h3>Lecture vérifiée</h3>
-              <p>Contrôle d’intégrité et déchiffrement local</p>
-            </div>
-          </header>
-          <div className="fl-decrypt-showcase-visual">
-            <DecryptPadlockArtwork className="fl-decrypt-showcase-svg" />
-          </div>
-        </aside>
       ) : (
-        <aside ref={readerCardRef} className="ws-tab-card fl-decrypted-card" aria-label="Contenu déchiffré et vérifié">
+        <section className="ws-tab-card fl-decrypted-card fl-chat-translucent-card" aria-label="Contenu ouvert et vérifié">
           <header className="ws-tab-card-head">
             <div className="ws-tab-card-title">
-              <h3>Contenu déchiffré</h3>
+              <h3>Contenu ouvert</h3>
               <p>
                 {lastDecryptedMeta?.routeBoundInSignature
-                  ? 'Émetteur & récepteur vérifiés'
+                  ? 'Émetteur et destinataire vérifiés'
                   : 'Émetteur vérifié'}
               </p>
             </div>
-            <span className="ws-tab-pill is-ok">Authentifié</span>
+            <span className="ws-tab-pill is-ok">Vérifié</span>
           </header>
 
           <div className="fl-decrypted-reader">
             {lastDecryptedMeta && (
-              <div className="fl-auth-route-card" aria-label="Correspondants authentifiés">
+              <div className="fl-auth-route-card" aria-label="Expéditeur et destinataire">
                 <div className="fl-auth-party">
-                  <span className="fl-auth-role">Émetteur vérifié</span>
-                  <strong>{lastDecryptedMeta.contactName}</strong>
-                  <small className="fl-auth-meta-mono">
-                    Code {lastDecryptedMeta.contactSas || '—'}
-                  </small>
+                  <span className="fl-auth-role">De</span>
+                  <strong className="fl-auth-party-name">
+                    <span>{lastDecryptedMeta.contactName}</span>
+                    <ShieldCheck className="w-3.5 h-3.5 fl-inline-verified-icon" aria-label="Expéditeur vérifié" />
+                  </strong>
                 </div>
                 <ChevronRight className="w-4 h-4 fl-auth-arrow" aria-hidden="true" />
                 <div className="fl-auth-party">
-                  <span className="fl-auth-role">Récepteur vérifié</span>
-                  <strong>{lastDecryptedMeta.recipientName || activeDisplayName}</strong>
-                  <small className="fl-auth-meta-mono">
-                    Code {lastDecryptedMeta.recipientSas || mySasCode || '—'}
-                  </small>
+                  <span className="fl-auth-role">Pour</span>
+                  <strong className="fl-auth-party-name">
+                    <span>{lastDecryptedMeta.recipientName || activeDisplayName}</span>
+                    <ShieldCheck className="w-3.5 h-3.5 fl-inline-verified-icon" aria-label="Destinataire vérifié" />
+                  </strong>
                 </div>
               </div>
             )}
@@ -280,11 +229,15 @@ export function DecryptPanel({
                     </span>
                     <div className="ws-decrypted-doc-meta">
                       <strong>{decryptedFile.name}</strong>
-                      <span>{formatFileSize(decryptedFile.sizeBytes)} · Fichier vérifié prêt au téléchargement sécurisé</span>
+                      <span>{formatFileSize(decryptedFile.sizeBytes)} · Fichier vérifié prêt au téléchargement</span>
                     </div>
                   </div>
                 )}
               </div>
+            )}
+
+            {clipboardNote && (
+              <p className="ws-status-note" role="status">{clipboardNote}</p>
             )}
 
             <div className="decrypted-file-actions">
@@ -322,7 +275,7 @@ export function DecryptPanel({
                   disabled={isSavingVaultEntry}
                 >
                   <Archive className="w-4 h-4" aria-hidden="true" />
-                  <span>{isSavingVaultEntry ? 'Archivage…' : 'Archiver'}</span>
+                  <span>{isSavingVaultEntry ? 'Ajout…' : 'Ajouter au coffre'}</span>
                 </button>
               )}
               {decryptedArchived && onOpenVault && (
@@ -335,9 +288,17 @@ export function DecryptPanel({
                   <span>Coffre</span>
                 </button>
               )}
+              <button
+                type="button"
+                className="secondary-action-button"
+                onClick={onResetDecrypted}
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                <span>Ouvrir un autre contenu</span>
+              </button>
             </div>
           </div>
-        </aside>
+        </section>
       )}
     </div>
   );

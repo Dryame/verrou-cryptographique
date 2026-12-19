@@ -133,10 +133,10 @@ export function MyContactQrModal({
 
             <div className="fl-sas-pill">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Code de vérification : <strong>{sasCode}</strong></span>
+              <span>Code de confirmation : <strong>{sasCode}</strong></span>
             </div>
             <p className="fl-qr-caption">
-              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code de vérification de vive voix pour confirmer son identité.
+              Votre correspondant scanne ce QR Code ou ouvre le lien ci-dessous. Comparez le code de confirmation de vive voix pour confirmer son identité.
             </p>
           </div>
 
@@ -149,12 +149,12 @@ export function MyContactQrModal({
             onCopy={onCopy}
             onWhatsApp={() =>
               onShareWhatsApp(
-                `Ajoutez-moi sur FASOLOCK pour échanger en toute confidentialité :\n${inviteUrl}\n\nCode de vérification : ${sasCode}`
+                `Ajoutez-moi sur FASOLOCK pour échanger en toute confidentialité :\n${inviteUrl}\n\nCode de confirmation : ${sasCode}`
               )
             }
             onGmail={() =>
               onShareGmail(
-                `Bonjour,\n\nCliquez sur ce lien pour m'ajouter dans FASOLOCK :\n${inviteUrl}\n\nCode de vérification à confirmer : ${sasCode}`,
+                `Bonjour,\n\nCliquez sur ce lien pour m'ajouter dans FASOLOCK :\n${inviteUrl}\n\nCode de confirmation : ${sasCode}`,
                 `Invitation FASOLOCK — ${displayName}`
               )
             }
@@ -553,7 +553,7 @@ function InviteConfirmDialog({
               <p>
                 {addedContactName
                   ? `Renvoyez votre lien pour que ${addedContactName} puisse vous écrire.`
-                  : 'Vérifiez le nom et le code de vérification avant de confirmer.'}
+                  : 'Vérifiez le nom et le code de confirmation avant d’ajouter.'}
               </p>
             </div>
           </div>
@@ -583,7 +583,7 @@ function InviteConfirmDialog({
               {mySasCode && (
                 <div className="fl-invite-summary-card">
                   <div className="fl-invite-sas-row">
-                    <span className="fl-invite-sas-label">Votre code de vérification</span>
+                    <span className="fl-invite-sas-label">Votre code de confirmation</span>
                     <strong className="fl-invite-sas-value">{mySasCode}</strong>
                   </div>
                 </div>
@@ -596,12 +596,12 @@ function InviteConfirmDialog({
                 onCopy={onCopy}
                 onWhatsApp={() =>
                   onShareWhatsApp(
-                    `Voici ma carte FASOLOCK en retour pour échanger en toute confidentialité :\n${myInviteUrl}${mySasCode ? `\n\nMon code de vérification : ${mySasCode}` : ''}`
+                    `Voici ma carte FASOLOCK en retour pour échanger en toute confidentialité :\n${myInviteUrl}${mySasCode ? `\n\nMon code de confirmation : ${mySasCode}` : ''}`
                   )
                 }
                 onGmail={() =>
                   onShareGmail(
-                    `Bonjour,\n\nJe viens de vous ajouter sur FASOLOCK. Cliquez sur ce lien pour m'ajouter en retour :\n${myInviteUrl}${mySasCode ? `\n\nMon code de vérification : ${mySasCode}` : ''}`,
+                    `Bonjour,\n\nJe viens de vous ajouter sur FASOLOCK. Cliquez sur ce lien pour m'ajouter en retour :\n${myInviteUrl}${mySasCode ? `\n\nMon code de confirmation : ${mySasCode}` : ''}`,
                     `Invitation retour FASOLOCK${myDisplayName ? ` — ${myDisplayName}` : ''}`
                   )
                 }
@@ -620,7 +620,7 @@ function InviteConfirmDialog({
                 <>
                   <div className="fl-invite-summary-card">
                     <div className="fl-invite-sas-row">
-                      <span className="fl-invite-sas-label">Code de vérification</span>
+                      <span className="fl-invite-sas-label">Code de confirmation</span>
                       <strong className="fl-invite-sas-value">{parsedCard.sasCode}</strong>
                     </div>
                   </div>

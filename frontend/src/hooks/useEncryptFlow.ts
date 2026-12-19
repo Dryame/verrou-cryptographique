@@ -22,6 +22,7 @@ interface UseEncryptFlowOptions {
   profil: ProfilLocal | null;
   activeDisplayName: string;
   unblockedContacts: Contact[];
+  contactsLoaded: boolean;
   settings: WorkspaceUserSettings;
   persistToVault: (
     ciphertextValue: string,
@@ -42,6 +43,7 @@ export function useEncryptFlow({
   profil,
   activeDisplayName,
   unblockedContacts,
+  contactsLoaded,
   settings,
   persistToVault,
   setVaultNotice,
@@ -108,6 +110,21 @@ export function useEncryptFlow({
   }, [isSelfRecipient, selectedRecipient, selfRecipientContact, unblockedContacts]);
 
   const isRecipientVerified = Boolean(selectedRecipientContact?.verifiedOutOfBand);
+
+  useEffect(() => {
+    if (!profil || !contactsLoaded) return;
+    const isCurrentValid =
+      selectedRecipient === SELF_RECIPIENT_ID ||
+      unblockedContacts.some(contact => contact.id === selectedRecipient);
+    if (isCurrentValid) return;
+
+    const defaultRecipient =
+      unblockedContacts.find(contact => contact.verifiedOutOfBand)?.id ?? SELF_RECIPIENT_ID;
+    const nextTimer = window.setTimeout(() => {
+      setSelectedRecipient(defaultRecipient);
+    }, 0);
+    return () => window.clearTimeout(nextTimer);
+  }, [contactsLoaded, profil, selectedRecipient, unblockedContacts]);
 
   const revokeDraftPreviewUrl = useCallback(() => {
     if (attachedPreviewObjectUrlRef.current) {
@@ -237,12 +254,12 @@ export function useEncryptFlow({
       ? selfRecipientContact
       : unblockedContacts.find(contact => contact.id === selectedRecipient) ?? null;
     if (!recipient || !profil) {
-      setClipboardNote('Sélectionnez un destinataire ou « Moi-même (Coffre) » dans l’étape 01.');
+      setClipboardNote('Sélectionnez un destinataire ou « Moi-même (Coffre personnel) » dans l’étape 1.');
       return null;
     }
     if (!isSelfRecipient && !recipient.verifiedOutOfBand) {
       setClipboardNote(
-        `Confirmez d’abord le code de vérification (${recipient.sasCode}) avec ${recipient.name} avant votre premier envoi.`
+        `Confirmez d’abord le code de confirmation (${recipient.sasCode}) avec ${recipient.name} avant votre premier envoi.`
       );
       return null;
     }

@@ -39,12 +39,12 @@ export const DECHIFFREMENT_IMAGE_CANDIDATES = [
 export const WORKSPACE_NAV_SECTIONS: readonly WorkspaceNavSection[] = [
   {
     id: 'main',
-    title: 'Atelier',
+    title: 'Échanges',
     tabs: ['chiffrer', 'dechiffrer', 'contacts', 'coffre']
   },
   {
     id: 'utility',
-    title: 'Gestion',
+    title: 'Compte',
     tabs: ['parametres', 'aide']
   }
 ];
@@ -62,12 +62,12 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
   chiffrer: {
     id: 'chiffrer',
     group: 'main',
-    navLabel: 'Chiffrer',
-    sidebarLabel: 'Chiffrer',
-    sidebarSublabel: 'Envoyer & protéger',
+    navLabel: 'Écrire',
+    sidebarLabel: 'Écrire',
+    sidebarSublabel: 'Nouveau message',
     imageCandidates: CHIFFREMENT_IMAGE_CANDIDATES,
-    cardTitle: 'Chiffrer un échange',
-    cardSubtitle: 'Messages et documents protégés localement.',
+    cardTitle: 'Nouveau message',
+    cardSubtitle: 'Écrivez ou partagez un fichier en privé.',
     whyTitle: 'Protection locale',
     whyLead: 'Seul votre destinataire peut lire l’envoi.',
     whyPoints: [
@@ -79,12 +79,12 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
   dechiffrer: {
     id: 'dechiffrer',
     group: 'main',
-    navLabel: 'Déchiffrer',
-    sidebarLabel: 'Déchiffrer',
-    sidebarSublabel: 'Ouvrir & vérifier',
+    navLabel: 'Reçus',
+    sidebarLabel: 'Reçus',
+    sidebarSublabel: 'Lire un message',
     imageCandidates: DECHIFFREMENT_IMAGE_CANDIDATES,
-    cardTitle: 'Ouvrir un échange',
-    cardSubtitle: 'Lecture et vérification directe sur votre appareil.',
+    cardTitle: 'Messages reçus',
+    cardSubtitle: 'Ouvrez un message ou un fichier reçu.',
     whyTitle: 'Accès sécurisé',
     whyLead: 'Authenticité vérifiée avant ouverture.',
     whyPoints: [
@@ -98,16 +98,16 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Contacts',
     sidebarLabel: 'Contacts',
-    sidebarSublabel: 'Inviter & code SAS',
+    sidebarSublabel: 'Vos proches',
     imageCandidates: [publicAsset('images/contacts.png'), publicAsset('images/accueil.png')],
-    cardTitle: 'Contacts & SAS',
-    cardSubtitle: 'Invitez et vérifiez vos correspondants.',
+    cardTitle: 'Contacts',
+    cardSubtitle: 'Vos proches et vos échanges récents.',
     whyTitle: 'Annuaire local',
-    whyLead: 'Vos contacts vérifiés en un endroit.',
+    whyLead: 'Vos contacts réunis en un endroit.',
     whyPoints: [
       'Partage QR ou lien',
-      'Vérification SAS',
-      'Archives associées'
+      'Envoi en un geste',
+      'Historique associé'
     ]
   },
   coffre: {
@@ -115,12 +115,12 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'main',
     navLabel: 'Coffre',
     sidebarLabel: 'Coffre',
-    sidebarSublabel: 'Archives locales',
+    sidebarSublabel: 'Messages gardés',
     imageCandidates: [publicAsset('images/coffre.png'), publicAsset('images/accueil.png')],
-    cardTitle: 'Coffre local',
-    cardSubtitle: 'Vos archives et documents personnels chiffrés.',
+    cardTitle: 'Coffre',
+    cardSubtitle: 'Vos messages et fichiers enregistrés.',
     whyTitle: 'Stockage local',
-    whyLead: 'Vos éléments chiffrés restent sur cet appareil.',
+    whyLead: 'Vos éléments protégés restent sur cet appareil.',
     whyPoints: [
       'Filtres par type',
       'Documents personnels',
@@ -132,27 +132,27 @@ export const WORKSPACE_TAB_CONFIG: Record<WorkspaceTabId, WorkspaceTabConfig> = 
     group: 'utility',
     navLabel: 'Paramètres',
     sidebarLabel: 'Paramètres',
-    sidebarSublabel: 'Identité & sécurité',
+    sidebarSublabel: 'Profil & sécurité',
     imageCandidates: [publicAsset('images/profil.png'), publicAsset('images/accueil.png')],
     cardTitle: 'Paramètres',
-    cardSubtitle: 'Identité, sécurité et préférences.',
+    cardSubtitle: 'Profil, fond de discussion et sécurité.',
     whyTitle: 'Contrôle total',
     whyLead: 'Réglages essentiels sans surcharge.',
     whyPoints: [
-      'Identité & QR Code',
-      'Passkey & 24 mots',
+      'Identité & carte',
+      'Passkey & urgence',
       'Application & coffre'
     ]
   },
   aide: {
     id: 'aide',
     group: 'utility',
-    navLabel: 'Aide & Support',
-    sidebarLabel: 'Aide & Support',
+    navLabel: 'Aide',
+    sidebarLabel: 'Aide',
     sidebarSublabel: 'Guide & contact',
     imageCandidates: [publicAsset('images/accueil.png')],
-    cardTitle: 'Aide & Support',
-    cardSubtitle: 'Démarrage rapide et assistance directe.',
+    cardTitle: 'Aide',
+    cardSubtitle: 'Réponses simples pour bien démarrer.',
     whyTitle: 'Accompagnement',
     whyLead: 'Étapes clés et support direct.',
     whyPoints: [

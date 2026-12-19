@@ -1,17 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Archive,
   Camera,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Copy,
   CreditCard,
-  Eye,
   FileText,
-  FolderOpen,
+  Fingerprint,
   KeyRound,
   Lock,
   MessageSquare,
@@ -20,6 +16,7 @@ import {
   Save,
   Search,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   Upload,
   User,
@@ -27,11 +24,8 @@ import {
 } from 'lucide-react';
 import type { VaultEntry } from '../crypto/vaultStore';
 import type { Contact } from '../types/workspace';
-import { formatFileSize } from '../utils/filePreview';
 import { extractCardFromScannedPayload } from '../utils/magicLinks';
 import { sanitizeUiErrorMessage } from '../utils/uiMessages';
-
-type ContactDetailTab = 'profil' | 'fichiers' | 'activite' | 'securite';
 
 interface ContactsPanelProps {
   contacts: Contact[];
@@ -58,16 +52,26 @@ function getInitials(name: string): string {
   return (parts[0]?.slice(0, 2) || 'CO').toUpperCase();
 }
 
-function formatArchiveDate(iso?: string): string {
-  if (!iso) return 'Archive locale';
+function bytesToHex(bytes?: Uint8Array): string {
+  if (!bytes || bytes.length === 0) return '';
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function formatShortHex(hex: string, head = 12, tail = 8): string {
+  if (!hex) return '—';
+  if (hex.length <= head + tail + 3) return hex;
+  return `${hex.slice(0, head)}…${hex.slice(-tail)}`;
+}
+
+function formatVerifiedDate(iso?: string): string {
+  if (!iso) return '';
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Archive locale';
+  if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function ContactsPanel({
   contacts,
-  vaultEntries,
   blockedFingerprints,
   compactLists,
   contactsError,
@@ -78,19 +82,17 @@ export function ContactsPanel({
   onToggleContactVerified,
   onOpenMyQr,
   onOpenScanQr,
-  onOpenVaultEntry,
   onQuickCompose
 }: ContactsPanelProps) {
   const [contactSearch, setContactSearch] = useState('');
   const [selectedContactId, setSelectedContactId] = useState<string>('');
-  const [detailTab, setDetailTab] = useState<ContactDetailTab>('profil');
   const [isAddingContact, setIsAddingContact] = useState(false);
 
   const [contactName, setContactName] = useState('');
   const [contactKey, setContactKey] = useState('');
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState('');
-  const [copiedId, setCopiedId] = useState(false);
+  const [copiedField, setCopiedField] = useState<string>('');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const listCardRef = useRef<HTMLElement | null>(null);
   const detailCardRef = useRef<HTMLElement | null>(null);
@@ -116,6 +118,17 @@ export function ContactsPanel({
     }
   };
 
+  const handleCopyField = async (field: string, value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(prev => (prev === field ? '' : prev)), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
   const blockedSet = useMemo(() => new Set(blockedFingerprints), [blockedFingerprints]);
   const activeContacts = useMemo(
     () => contacts.filter(contact => !blockedSet.has(contact.empreinte)),
@@ -127,7 +140,7 @@ export function ContactsPanel({
     if (!query) return activeContacts;
     return activeContacts.filter(contact =>
       contact.name.toLowerCase().includes(query) ||
-      contact.sasCode.toLowerCase().includes(query)
+      contact.empreinte.toLowerCase().includes(query)
     );
   }, [activeContacts, contactSearch]);
 
@@ -140,25 +153,20 @@ export function ContactsPanel({
     );
   }, [activeContacts, filteredContacts, selectedContactId]);
 
-  const contactArchives = useMemo(() => {
-    if (!selectedContact) return [];
-    return vaultEntries.filter(
-      entry =>
-        entry.contactFingerprint === selectedContact.empreinte ||
-        (entry.contactName && entry.contactName.toLowerCase() === selectedContact.name.toLowerCase())
-    );
-  }, [selectedContact, vaultEntries]);
-
-  const contactFiles = useMemo(
-    () => contactArchives.filter(entry => Boolean(entry.fileName)),
-    [contactArchives]
+  const selectedEncKeyHex = useMemo(
+    () => bytesToHex(selectedContact?.clePubChiffrement),
+    [selectedContact]
+  );
+  const selectedSigKeyHex = useMemo(
+    () => bytesToHex(selectedContact?.clePubSignature),
+    [selectedContact]
   );
 
   const handleSubmitAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     const rawInput = contactKey.trim();
     if (!rawInput) {
-      setContactError('Collez une carte de contact ou un lien d’invitation.');
+      setContactError('Collez un lien ou un code d’invitation.');
       return;
     }
     try {
@@ -169,7 +177,7 @@ export function ContactsPanel({
       setContactName('');
       setContactKey('');
       setContactError('');
-      setContactSuccess('Contact vérifié et ajouté à votre répertoire.');
+      setContactSuccess('Contact ajouté à votre répertoire.');
       setIsAddingContact(false);
       window.setTimeout(() => setContactSuccess(''), 3000);
     } catch (error) {
@@ -178,22 +186,12 @@ export function ContactsPanel({
     }
   };
 
-  const handleCopyIdentifier = async (empreinte: string) => {
-    try {
-      await navigator.clipboard.writeText(empreinte);
-      setCopiedId(true);
-      window.setTimeout(() => setCopiedId(false), 2000);
-    } catch {
-      // ignore clipboard restrictions
-    }
-  };
-
   const showAddForm = isAddingContact || activeContacts.length === 0;
   const isMobileDetailActive = mobileDetailOpen || showAddForm;
+  const verifiedDateLabel = formatVerifiedDate(selectedContact?.verifiedAt);
 
   return (
     <div className={`fl-contacts-layout${isMobileDetailActive ? ' is-mobile-detail' : ''}`}>
-      {/* Barre compacte d'invitation et d'ajout */}
       <div className="fl-contacts-topbar">
         <div className="fl-contacts-invite-inline">
           <span className="fl-contacts-invite-label">
@@ -238,7 +236,7 @@ export function ContactsPanel({
           }}
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>{showAddForm && activeContacts.length > 0 ? 'Voir le profil' : 'Ajouter un contact'}</span>
+          <span>{showAddForm && activeContacts.length > 0 ? 'Voir le contact' : 'Ajouter un contact'}</span>
         </button>
       </div>
 
@@ -246,8 +244,7 @@ export function ContactsPanel({
       {contactSuccess && <p role="status" className="vault-notice">{contactSuccess}</p>}
 
       <div className="ws-tab-grid ws-tab-grid--contacts">
-        {/* Colonne gauche : Mes contacts + recherche intégrée */}
-        <section ref={listCardRef} className="ws-tab-card fl-contacts-list-card" aria-label="Liste de mes contacts">
+        <section ref={listCardRef} className="ws-tab-card fl-contacts-list-card fl-chat-translucent-card" aria-label="Liste de mes contacts">
           <header className="fl-contacts-subhead">
             <div className="fl-contacts-subhead-left">
               <Users className="w-4 h-4 fl-contacts-subhead-glyph" aria-hidden="true" />
@@ -272,7 +269,7 @@ export function ContactsPanel({
             <div className="ws-tab-empty">
               <Users className="w-8 h-8" aria-hidden="true" />
               <strong>Aucun contact</strong>
-              <p>Scannez un QR Code ou collez une carte ci-contre.</p>
+              <p>Scannez un QR Code ou collez un lien d’invitation.</p>
             </div>
           ) : filteredContacts.length === 0 ? (
             <div className="ws-empty-inline">
@@ -280,7 +277,7 @@ export function ContactsPanel({
               <p>Aucun contact ne correspond à « {contactSearch} ».</p>
             </div>
           ) : (
-            <ul className={`fl-contact-rows${compactLists ? ' is-compact' : ''}`} aria-label="Correspondants">
+            <ul className={`fl-contact-rows fl-wa-contact-list${compactLists ? ' is-compact' : ''}`} aria-label="Correspondants">
               {filteredContacts.map(contact => {
                 const isSelected = !showAddForm && selectedContact?.id === contact.id;
                 return (
@@ -288,27 +285,25 @@ export function ContactsPanel({
                     <button
                       type="button"
                       onClick={() => handleSelectContact(contact.id)}
-                      className={`fl-contact-row${isSelected ? ' is-selected' : ''}`}
+                      className={`fl-wa-contact-row${isSelected ? ' is-selected' : ''}`}
                     >
-                      <span className="fl-contact-avatar" aria-hidden="true">
+                      <span className="fl-wa-avatar" aria-hidden="true">
                         <span>{getInitials(contact.name)}</span>
                       </span>
-                      <span className="fl-contact-row-main">
-                        <strong className="fl-contact-row-name">{contact.name}</strong>
-                        <span className={`fl-contact-status-pill ${contact.verifiedOutOfBand ? 'is-ok' : 'is-pending'}`}>
-                          {contact.verifiedOutOfBand ? (
-                            <>
-                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                              <span>Vérifié</span>
-                            </>
-                          ) : (
-                            <span>À confirmer</span>
-                          )}
+                      <span className="fl-wa-body">
+                        <span className="fl-wa-top-line">
+                          <span className="fl-contact-list-name-wrap">
+                            <strong className="fl-wa-name">{contact.name}</strong>
+                            {contact.verifiedOutOfBand ? (
+                              <ShieldCheck className="w-3.5 h-3.5 fl-inline-verified-icon" aria-label="Contact confirmé" />
+                            ) : (
+                              <ShieldAlert className="w-3.5 h-3.5 fl-inline-pending-icon" aria-label="À confirmer" />
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      <span className="fl-contact-row-sas">{contact.sasCode}</span>
-                      <span className="fl-contact-row-arrow" aria-hidden="true">
-                        <ChevronRight className="w-4 h-4" />
+                        <span className={`fl-wa-preview${!contact.verifiedOutOfBand ? ' is-pending' : ''}`}>
+                          {contact.verifiedOutOfBand ? 'Contact confirmé' : 'À confirmer'}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -318,11 +313,10 @@ export function ContactsPanel({
           )}
         </section>
 
-        {/* Colonne droite : Détail fidèle en vert */}
         <aside
           ref={detailCardRef}
-          className="ws-tab-card fl-contact-detail-card"
-          aria-label={showAddForm ? 'Ajouter un contact' : 'Détails du contact'}
+          className="ws-tab-card fl-contact-detail-card fl-chat-translucent-card"
+          aria-label={showAddForm ? 'Ajouter un contact' : 'Fiche de sécurité du contact'}
         >
           {activeContacts.length > 0 && (
             <button
@@ -340,7 +334,7 @@ export function ContactsPanel({
               <header className="ws-tab-card-head">
                 <div className="ws-tab-card-title">
                   <h3>Nouveau contact</h3>
-                  <p>Carte ou lien d’invitation</p>
+                  <p>Lien ou code d’invitation</p>
                 </div>
               </header>
 
@@ -369,7 +363,7 @@ export function ContactsPanel({
                   <div className="ws-field-panel">
                     <label htmlFor="new-contact-card" className="ws-model2-field-label">
                       <CreditCard className="w-4 h-4" aria-hidden="true" />
-                      <span>Carte ou lien d’invitation</span>
+                      <span>Lien ou code d’invitation</span>
                     </label>
                     <div className="ws-model2-textarea-shell">
                       <span className="ws-model2-textarea-icon" aria-hidden="true">
@@ -378,7 +372,7 @@ export function ContactsPanel({
                       <textarea
                         id="new-contact-card"
                         rows={4}
-                        placeholder="Collez ici la carte ou le lien d’invitation reçu…"
+                        placeholder="Collez ici le lien ou le code reçu…"
                         value={contactKey}
                         onChange={event => setContactKey(event.target.value)}
                         className="ws-model2-textarea mono"
@@ -399,230 +393,134 @@ export function ContactsPanel({
           ) : selectedContact ? (
             <>
               <div className="fl-detail-head-clean">
-                <span className="fl-detail-avatar-clean" aria-hidden="true">
+                <span className="fl-wa-avatar is-lg" aria-hidden="true">
                   <span>{getInitials(selectedContact.name)}</span>
                 </span>
                 <div className="fl-detail-identity-clean">
                   <div className="fl-detail-title-line">
                     <h3>{selectedContact.name}</h3>
-                    <span className={`fl-contact-status-pill ${selectedContact.verifiedOutOfBand ? 'is-ok' : 'is-pending'}`}>
-                      {selectedContact.verifiedOutOfBand ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Contact vérifié</span>
-                        </>
-                      ) : (
+                    {selectedContact.verifiedOutOfBand ? (
+                      <span className="fl-contact-status-chip is-verified">
+                        <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Confirmé</span>
+                      </span>
+                    ) : (
+                      <span className="fl-contact-status-chip is-pending">
+                        <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>À confirmer</span>
-                      )}
-                    </span>
-                  </div>
-                  <p className="fl-detail-subline">
-                    Correspondant sécurisé · {contactArchives.length} échange{contactArchives.length > 1 ? 's' : ''}
-                  </p>
-                </div>
-              </div>
-
-              <div className="fl-detail-tabs" role="tablist" aria-label="Détails du correspondant">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={detailTab === 'profil'}
-                  className={`fl-detail-tab${detailTab === 'profil' ? ' is-active' : ''}`}
-                  onClick={() => setDetailTab('profil')}
-                >
-                  <User className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Profil</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={detailTab === 'fichiers'}
-                  className={`fl-detail-tab${detailTab === 'fichiers' ? ' is-active' : ''}`}
-                  onClick={() => setDetailTab('fichiers')}
-                >
-                  <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Fichiers ({contactFiles.length})</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={detailTab === 'activite'}
-                  className={`fl-detail-tab${detailTab === 'activite' ? ' is-active' : ''}`}
-                  onClick={() => setDetailTab('activite')}
-                >
-                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Activité ({contactArchives.length})</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={detailTab === 'securite'}
-                  className={`fl-detail-tab${detailTab === 'securite' ? ' is-active' : ''}`}
-                  onClick={() => setDetailTab('securite')}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sécurité</span>
-                </button>
-              </div>
-
-              <div className="fl-detail-panel">
-                {detailTab === 'profil' && (
-                  <dl className="fl-detail-kv-clean">
-                    <div className="fl-detail-kv-row">
-                      <dt>
-                        <ShieldCheck className="w-4 h-4 fl-kv-glyph" aria-hidden="true" />
-                        <span>Code SAS</span>
-                      </dt>
-                      <dd>
-                        <span className="fl-kv-pill is-mono">{selectedContact.sasCode}</span>
-                      </dd>
-                    </div>
-                    <div className="fl-detail-kv-row">
-                      <dt>
-                        <KeyRound className="w-4 h-4 fl-kv-glyph" aria-hidden="true" />
-                        <span>Empreinte cryptographique</span>
-                      </dt>
-                      <dd className="fl-kv-copy-wrap">
-                        <span className="fl-kv-pill is-mono">
-                          {`${selectedContact.empreinte.slice(0, 9)}…${selectedContact.empreinte.slice(-6)}`}
-                        </span>
-                        <button
-                          type="button"
-                          className="fl-kv-copy-btn"
-                          onClick={() => void handleCopyIdentifier(selectedContact.empreinte)}
-                          title="Copier l’empreinte"
-                          aria-label="Copier l’empreinte cryptographique"
-                        >
-                          {copiedId ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
-                        </button>
-                      </dd>
-                    </div>
-                    <div className="fl-detail-kv-row">
-                      <dt>
-                        <Archive className="w-4 h-4 fl-kv-glyph" aria-hidden="true" />
-                        <span>Échanges archivés</span>
-                      </dt>
-                      <dd>
-                        <span className="fl-kv-pill">{contactArchives.length} archive(s)</span>
-                      </dd>
-                    </div>
-                  </dl>
-                )}
-
-                {detailTab === 'fichiers' && (
-                  contactFiles.length === 0 ? (
-                    <div className="ws-empty-inline">
-                      <FileText className="w-4 h-4" aria-hidden="true" />
-                      <p>Aucun fichier archivé avec {selectedContact.name}.</p>
-                    </div>
-                  ) : (
-                    <ul className="fl-detail-archive-list">
-                      {contactFiles.map(entry => (
-                        <li key={entry.id} className="fl-detail-archive-item">
-                          <div className="fl-detail-archive-meta">
-                            <strong>{entry.fileName}</strong>
-                            <small>
-                              {entry.direction === 'sent' ? 'Envoyé' : 'Reçu'}
-                              {entry.sizeBytes ? ` · ${formatFileSize(entry.sizeBytes)}` : ''}
-                              {` · ${formatArchiveDate(entry.createdAt)}`}
-                            </small>
-                          </div>
-                          <button
-                            type="button"
-                            className="ws-inline-btn"
-                            onClick={() => onOpenVaultEntry(entry)}
-                          >
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Ouvrir</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                )}
-
-                {detailTab === 'activite' && (
-                  contactArchives.length === 0 ? (
-                    <div className="ws-empty-inline">
-                      <Lock className="w-4 h-4" aria-hidden="true" />
-                      <p>Aucun échange archivé avec {selectedContact.name}.</p>
-                    </div>
-                  ) : (
-                    <ul className="fl-detail-archive-list">
-                      {contactArchives.map(entry => (
-                        <li key={entry.id} className="fl-detail-archive-item">
-                          <div className="fl-detail-archive-meta">
-                            <strong>{entry.fileName || 'Message protégé'}</strong>
-                            <small>
-                              {entry.direction === 'sent' ? 'Envoyé' : 'Reçu'} · {formatArchiveDate(entry.createdAt)}
-                            </small>
-                          </div>
-                          <button
-                            type="button"
-                            className="ws-inline-btn"
-                            onClick={() => onOpenVaultEntry(entry)}
-                          >
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Ouvrir</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                )}
-
-                {detailTab === 'securite' && (
-                  <div className="fl-sec-verify-box">
-                    <div className="fl-sec-verify-copy">
-                      <strong>Vérification hors bande (Code SAS)</strong>
-                      <p>
-                        Comparez le code <code>{selectedContact.sasCode}</code> avec {selectedContact.name} avant tout envoi sensible.
-                      </p>
-                    </div>
-                    {onToggleContactVerified && (
-                      <button
-                        type="button"
-                        className={selectedContact.verifiedOutOfBand ? 'ws-inline-btn' : 'fl-contacts-add-btn'}
-                        onClick={() =>
-                          void onToggleContactVerified(
-                            selectedContact.id,
-                            !selectedContact.verifiedOutOfBand
-                          )
-                        }
-                      >
-                        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          {selectedContact.verifiedOutOfBand ? 'Retirer la confirmation' : 'Confirmer le contact'}
-                        </span>
-                      </button>
+                      </span>
                     )}
                   </div>
+                  <p className="fl-detail-subline">
+                    {selectedContact.verifiedOutOfBand
+                      ? verifiedDateLabel
+                        ? `Confirmé le ${verifiedDateLabel}`
+                        : 'Identité confirmée'
+                      : 'En attente de confirmation'}
+                  </p>
+                </div>
+                {onToggleContactVerified && (
+                  <button
+                    type="button"
+                    className={selectedContact.verifiedOutOfBand ? 'ws-inline-btn' : 'fl-contacts-add-btn'}
+                    onClick={() =>
+                      void onToggleContactVerified(
+                        selectedContact.id,
+                        !selectedContact.verifiedOutOfBand
+                      )
+                    }
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{selectedContact.verifiedOutOfBand ? 'Retirer' : 'Confirmer'}</span>
+                  </button>
                 )}
               </div>
 
-              <div className="fl-detail-quick-actions">
-                <span className="fl-detail-actions-label">
-                  <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Actions rapides</span>
-                </span>
-                <div className="fl-detail-actions-row">
-                  <button
-                    type="button"
-                    className="fl-quick-primary-btn"
-                    onClick={() => onQuickCompose(selectedContact.id, 'message')}
-                  >
-                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                    <span>Envoyer un message</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="fl-quick-outline-btn"
-                    onClick={() => onQuickCompose(selectedContact.id, 'file')}
-                  >
-                    <Upload className="w-4 h-4" aria-hidden="true" />
-                    <span>Partager un fichier</span>
-                  </button>
+              <div className="fl-detail-actions-row">
+                <button
+                  type="button"
+                  className="fl-quick-primary-btn"
+                  onClick={() => onQuickCompose(selectedContact.id, 'message')}
+                >
+                  <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  <span>Envoyer un message</span>
+                </button>
+                <button
+                  type="button"
+                  className="fl-quick-outline-btn"
+                  onClick={() => onQuickCompose(selectedContact.id, 'file')}
+                >
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>Partager un fichier</span>
+                </button>
+              </div>
+
+              <div className="fl-contact-sec-section">
+                <div className="fl-contact-sec-section-head">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Clés &amp; empreinte</span>
                 </div>
+
+                <dl className="fl-contact-kv-compact">
+                  <div className="fl-contact-kv-row">
+                    <dt>
+                      <Fingerprint className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Empreinte</span>
+                    </dt>
+                    <dd>
+                      <code>{formatShortHex(selectedContact.empreinte, 10, 8)}</code>
+                      <button
+                        type="button"
+                        className="fl-kv-copy-btn"
+                        onClick={() => void handleCopyField('fp', selectedContact.empreinte)}
+                        title="Copier l’empreinte complète"
+                        aria-label="Copier l’empreinte"
+                      >
+                        {copiedField === 'fp' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                      </button>
+                    </dd>
+                  </div>
+
+                  <div className="fl-contact-kv-row">
+                    <dt>
+                      <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Chiffrement</span>
+                    </dt>
+                    <dd>
+                      <code>{formatShortHex(selectedEncKeyHex, 10, 8)}</code>
+                      <button
+                        type="button"
+                        className="fl-kv-copy-btn"
+                        onClick={() => void handleCopyField('enc', selectedEncKeyHex)}
+                        title="Copier la clé de chiffrement"
+                        aria-label="Copier la clé de chiffrement"
+                        disabled={!selectedEncKeyHex}
+                      >
+                        {copiedField === 'enc' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                      </button>
+                    </dd>
+                  </div>
+
+                  <div className="fl-contact-kv-row">
+                    <dt>
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Signature</span>
+                    </dt>
+                    <dd>
+                      <code>{formatShortHex(selectedSigKeyHex, 10, 8)}</code>
+                      <button
+                        type="button"
+                        className="fl-kv-copy-btn"
+                        onClick={() => void handleCopyField('sig', selectedSigKeyHex)}
+                        title="Copier la clé de signature"
+                        aria-label="Copier la clé de signature"
+                        disabled={!selectedSigKeyHex}
+                      >
+                        {copiedField === 'sig' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                      </button>
+                    </dd>
+                  </div>
+                </dl>
               </div>
             </>
           ) : null}

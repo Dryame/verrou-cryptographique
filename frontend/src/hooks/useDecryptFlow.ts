@@ -134,7 +134,6 @@ export function useDecryptFlow({
   const [canArchiveDecryptedEntry, setCanArchiveDecryptedEntry] = useState(false);
   const [decryptedFile, setDecryptedFile] = useState<FichierPrevisualisable | null>(null);
   const [isEncryptedFileDragging, setIsEncryptedFileDragging] = useState(false);
-  const [showManualDecryptInput, setShowManualDecryptInput] = useState(false);
   const [showDecryptedPreviewModal, setShowDecryptedPreviewModal] = useState(false);
 
   const decryptedBlobUrlRef = useRef<string | null>(null);
@@ -223,7 +222,6 @@ export function useDecryptFlow({
     replaceDecryptedFile(null);
     setShowDecryptedPreviewModal(false);
     setIsEncryptedFileDragging(false);
-    setShowManualDecryptInput(false);
   }, [replaceDecryptedFile]);
 
   const presentDecryptedOutput = useCallback(async (params: {
@@ -762,8 +760,6 @@ export function useDecryptFlow({
     previewKind,
     isEncryptedFileDragging,
     setIsEncryptedFileDragging,
-    showManualDecryptInput,
-    setShowManualDecryptInput,
     showDecryptedPreviewModal,
     setShowDecryptedPreviewModal,
     setDecryptionSource,

@@ -1,9 +1,8 @@
-import { CheckCircle2, ChevronRight, KeyRound, Lock, ShieldCheck, Users, X } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Lock, ShieldCheck, Users, X } from 'lucide-react';
 import type { SettingsSectionId } from '../data/settingsStore';
 import type { WorkspaceTabId } from '../data/workspaceNavigation';
 
 interface OnboardingChecklistProps {
-  hasBackupKit: boolean;
   hasVerifiedContact: boolean;
   hasProtectedExchange: boolean;
   onDismiss: () => void;
@@ -11,7 +10,7 @@ interface OnboardingChecklistProps {
 }
 
 interface OnboardingStepItem {
-  id: 'kit' | 'contact' | 'exchange';
+  id: 'contact' | 'exchange';
   title: string;
   description: string;
   done: boolean;
@@ -21,7 +20,6 @@ interface OnboardingStepItem {
 }
 
 export function OnboardingChecklist({
-  hasBackupKit,
   hasVerifiedContact,
   hasProtectedExchange,
   onDismiss,
@@ -29,28 +27,19 @@ export function OnboardingChecklist({
 }: OnboardingChecklistProps) {
   const steps: readonly OnboardingStepItem[] = [
     {
-      id: 'kit',
-      title: 'Kit 24 mots',
-      description: 'Sauvegardez votre accès.',
-      done: hasBackupKit,
-      actionLabel: 'Configurer',
-      tab: 'parametres',
-      settingsSection: 'securite'
-    },
-    {
       id: 'contact',
-      title: 'Contact vérifié',
-      description: 'Ajoutez et validez le code SAS.',
+      title: 'Contact confirmé',
+      description: 'Ajoutez et validez le code de confirmation.',
       done: hasVerifiedContact,
       actionLabel: 'Contacts',
       tab: 'contacts'
     },
     {
       id: 'exchange',
-      title: 'Premier chiffrement',
-      description: 'Protégez un message ou fichier.',
+      title: 'Premier envoi protégé',
+      description: 'Protégez un message ou document.',
       done: hasProtectedExchange,
-      actionLabel: 'Chiffrer',
+      actionLabel: 'Protéger',
       tab: 'chiffrer'
     }
   ];
@@ -59,7 +48,7 @@ export function OnboardingChecklist({
   const allDone = completedCount === steps.length;
 
   return (
-    <section className="fl-onboarding-card" aria-label="Démarrage guidé FASOLOCK">
+    <section className="fl-onboarding-card" aria-label="Premiers pas FASOLOCK">
       <div className="fl-onboarding-head">
         <div className="fl-onboarding-title">
           <span className="fl-onboarding-badge" aria-hidden="true">
@@ -67,7 +56,7 @@ export function OnboardingChecklist({
           </span>
           <div>
             <strong>
-              {allDone ? 'Espace prêt' : 'Démarrage en 3 étapes'}
+              {allDone ? 'Espace prêt' : 'Premiers pas'}
             </strong>
             <span>
               {completedCount} / {steps.length} complétée{completedCount > 1 ? 's' : ''}
@@ -79,7 +68,7 @@ export function OnboardingChecklist({
           type="button"
           className="fl-onboarding-dismiss"
           onClick={onDismiss}
-          aria-label="Masquer le guide de démarrage"
+          aria-label="Masquer les premiers pas"
           title="Masquer"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -100,8 +89,6 @@ export function OnboardingChecklist({
             <span className="fl-onboarding-step-icon" aria-hidden="true">
               {step.done ? (
                 <CheckCircle2 className="w-4 h-4" />
-              ) : step.id === 'kit' ? (
-                <KeyRound className="w-4 h-4" />
               ) : step.id === 'contact' ? (
                 <Users className="w-4 h-4" />
               ) : (

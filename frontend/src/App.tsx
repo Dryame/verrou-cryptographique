@@ -34,12 +34,6 @@ const HelpSupportPanel = lazy(() =>
 const IdentityRotationModal = lazy(() =>
   import('./components/BackupRecoveryModal').then(module => ({ default: module.IdentityRotationModal }))
 );
-const MnemonicPromptModal = lazy(() =>
-  import('./components/BackupRecoveryModal').then(module => ({ default: module.MnemonicPromptModal }))
-);
-const RecoveryKitModal = lazy(() =>
-  import('./components/BackupRecoveryModal').then(module => ({ default: module.RecoveryKitModal }))
-);
 const InviteConfirmModal = lazy(() =>
   import('./components/ContactQrModal').then(module => ({ default: module.InviteConfirmModal }))
 );
@@ -86,7 +80,6 @@ export default function App() {
   const [pendingOpenFile, setPendingOpenFile] = useState<File | null>(null);
   const [showMyQrModal, setShowMyQrModal] = useState(false);
   const [showScanQrModal, setShowScanQrModal] = useState(false);
-  const [mnemonicPromptMode, setMnemonicPromptMode] = useState<'export_file' | 'upload_remote' | null>(null);
   const [showRotationModal, setShowRotationModal] = useState(false);
 
   const [cryptoProgress, setCryptoProgress] = useState<{ percent: number; stage: string } | null>(null);
@@ -178,10 +171,15 @@ export default function App() {
     [blockedFingerprintsSet, contactsState.contacts]
   );
 
+  const contactsLoaded = Boolean(
+    auth.profil && contactsState.contactsLoadedForFingerprint === auth.profil.empreinte
+  );
+
   const encrypt = useEncryptFlow({
     profil: auth.profil,
     activeDisplayName,
     unblockedContacts,
+    contactsLoaded,
     settings: auth.settings,
     persistToVault: vault.persistToVault,
     setVaultNotice: vault.setVaultNotice,
@@ -250,7 +248,6 @@ export default function App() {
       setClipboardNote('');
       setShowMyQrModal(false);
       setShowScanQrModal(false);
-      setMnemonicPromptMode(null);
       setShowRotationModal(false);
       setPendingInviteCard(null);
       setPendingOpenCipher(null);
@@ -409,9 +406,6 @@ export default function App() {
           recoveryNotice={auth.recoveryNotice}
           onSubmitLogin={auth.handleLogin}
           onBackHome={() => auth.setShowHome(true)}
-          isRestoringBackup={auth.isRestoringBackup}
-          restoreProgress={auth.restoreProgress}
-          onRestoreBackup={auth.handleRestoreFromBackup}
           canUnlockWithPasskey={auth.canUnlockWithPasskey}
           isPasskeyUnlocking={auth.isPasskeyBusy}
           onPasskeyUnlock={() => void auth.handlePasskeyLogin()}
@@ -423,17 +417,21 @@ export default function App() {
 
   const headerMeta =
     activeTab === 'chiffrer'
-      ? (encrypt.encryptCount > 0 ? `${encrypt.encryptCount} scellé(s)` : undefined)
+      ? (encrypt.encryptCount > 0 ? `${encrypt.encryptCount} protégé(s)` : undefined)
       : activeTab === 'dechiffrer'
         ? (decrypt.decryptedText ? 'Vérifié' : undefined)
         : activeTab === 'contacts'
           ? `${unblockedContacts.length} ${unblockedContacts.length > 1 ? 'contacts' : 'contact'}`
           : undefined;
 
-  const hasBackupKit = Boolean(auth.backupMeta);
   const hasVerifiedContact = unblockedContacts.some(contact => contact.verifiedOutOfBand);
   const hasProtectedExchange = vault.vaultEntries.length > 0 || encrypt.encryptCount > 0;
-  const showOnboarding = !auth.settings.onboardingDismissed && !auth.recoveryCode;
+  const hasCompletedOnboarding = hasVerifiedContact && hasProtectedExchange;
+  const showOnboarding =
+    !auth.settings.onboardingDismissed &&
+    !auth.recoveryCode &&
+    !hasCompletedOnboarding &&
+    (hasProtectedExchange || unblockedContacts.length > 0);
 
   return (
     <div className="verrou-app">
@@ -452,6 +450,14 @@ export default function App() {
           tab={activeTab}
           displayName={activeDisplayName}
           profilePhoto={auth.profilePhoto}
+          chatWallpaper={auth.settings.chatWallpaper}
+          customWallpaperDataUrl={auth.settings.customWallpaperDataUrl}
+          onChangeWallpaper={(wallpaperId, customDataUrl) =>
+            auth.handleUpdateSettings({
+              chatWallpaper: wallpaperId,
+              ...(customDataUrl !== undefined ? { customWallpaperDataUrl: customDataUrl } : {})
+            })
+          }
           headerMeta={headerMeta}
           headerAction={
             activeTab === 'coffre' ? (
@@ -494,7 +500,6 @@ export default function App() {
 
           {showOnboarding && (
             <OnboardingChecklist
-              hasBackupKit={hasBackupKit}
               hasVerifiedContact={hasVerifiedContact}
               hasProtectedExchange={hasProtectedExchange}
               onDismiss={() => auth.handleUpdateSettings({ onboardingDismissed: true })}
@@ -560,8 +565,6 @@ export default function App() {
                   mySasCode={auth.profil?.sasCode ?? ''}
                   decryptInput={decrypt.decryptInput}
                   onChangeDecryptInput={value => decrypt.setDecryptionSource(value, '')}
-                  showManualDecryptInput={decrypt.showManualDecryptInput}
-                  onToggleManualInput={() => decrypt.setShowManualDecryptInput(prev => !prev)}
                   isEncryptedFileDragging={decrypt.isEncryptedFileDragging}
                   onDragStateChange={decrypt.setIsEncryptedFileDragging}
                   onDropEncryptedFile={file => void decrypt.handleEncryptedFile(file)}
@@ -569,6 +572,7 @@ export default function App() {
                   onEncryptedFileChange={decrypt.handleEncryptedFileChange}
                   onPasteClipboard={decrypt.handlePasteClipboard}
                   onDecrypt={decrypt.handleDecrypt}
+                  onResetDecrypted={() => decrypt.setDecryptionSource('', '')}
                   decryptedText={decrypt.decryptedText}
                   lastDecryptedMeta={decrypt.lastDecryptedMeta}
                   decryptedFile={decrypt.decryptedFile}
@@ -671,26 +675,16 @@ export default function App() {
                   settings={auth.settings}
                   onUpdateSettings={auth.handleUpdateSettings}
                   contacts={contactsState.contacts}
+                  onToggleContactVerified={contactsState.handleToggleContactVerified}
                   onLockNow={auth.handleLogout}
                   storageDiagnostics={vault.storageDiagnostics}
                   onRefreshStorageDiagnostics={() =>
                     auth.profil ? vault.refreshStorageDiagnostics(auth.profil.empreinte) : Promise.resolve()
                   }
                   onRequestStoragePersist={vault.handleRequestStoragePersist}
-                  backupMeta={auth.backupMeta}
                   isBackupBusy={auth.isBackupBusy}
                   backupNotice={auth.backupNotice}
                   backupError={auth.backupError}
-                  onGenerateKit={auth.handleGenerateNewRecoveryKit}
-                  onRequestExportVlkBackup={() => {
-                    auth.setBackupError('');
-                    setMnemonicPromptMode('export_file');
-                  }}
-                  onRequestUploadRemoteBackup={() => {
-                    auth.setBackupError('');
-                    setMnemonicPromptMode('upload_remote');
-                  }}
-                  onVerifyKitDryRun={auth.handleVerifyKitDryRun}
                   onOpenRotationModal={() => {
                     auth.setRotationError('');
                     auth.setRotationResult(null);
@@ -776,50 +770,6 @@ export default function App() {
             file={decrypt.decryptedFile}
             previewKind={decrypt.previewKind}
             onClose={() => decrypt.setShowDecryptedPreviewModal(false)}
-          />
-        </Suspense>
-      )}
-
-      {auth.activeGeneratedKit && auth.profil && (
-        <Suspense fallback={null}>
-          <RecoveryKitModal
-            isOpen={Boolean(auth.activeGeneratedKit && auth.profil)}
-            kit={auth.activeGeneratedKit}
-            identityFingerprint={auth.profil?.empreinte ?? ''}
-            onConfirmed={() => {
-              if (auth.profil) {
-                void auth.refreshBackupMeta(auth.profil.empreinte);
-              }
-            }}
-            onClose={() => auth.setActiveGeneratedKit(null)}
-            onExportBackupWithMnemonic={auth.handleExportVlkBackupWithMnemonic}
-            onUploadRemoteBackupWithMnemonic={auth.handleUploadRemoteBackupWithMnemonic}
-            isBusy={auth.isBackupBusy}
-            progress={auth.backupProgress}
-          />
-        </Suspense>
-      )}
-
-      {mnemonicPromptMode && (
-        <Suspense fallback={null}>
-          <MnemonicPromptModal
-            isOpen={Boolean(mnemonicPromptMode)}
-            mode={mnemonicPromptMode}
-            isBusy={auth.isBackupBusy}
-            progress={auth.backupProgress}
-            error={auth.backupError}
-            onSubmit={async mnemonic => {
-              if (mnemonicPromptMode === 'export_file') {
-                await auth.handleExportVlkBackupWithMnemonic(mnemonic);
-              } else if (mnemonicPromptMode === 'upload_remote') {
-                await auth.handleUploadRemoteBackupWithMnemonic(mnemonic);
-              }
-              setMnemonicPromptMode(null);
-            }}
-            onClose={() => {
-              auth.setBackupError('');
-              setMnemonicPromptMode(null);
-            }}
           />
         </Suspense>
       )}

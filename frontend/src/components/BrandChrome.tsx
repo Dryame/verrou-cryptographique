@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
 import { Check, Copy, Download, Link2, Share2 } from 'lucide-react';
-import { FOOTER_RESOURCE_LINKS } from '../data/landingContent';
+import { ContactModal } from './ContactModal';
+import { GoldMedallionIcon } from './GoldMedallionIcon';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 
 export function FasoLockLogo({
   inverted = false,
@@ -15,12 +17,11 @@ export function FasoLockLogo({
   const goldGradId = `fl-logo-gold-${uid}`;
   const fasoFill = inverted ? '#FFFFFF' : '#084423';
   const subtitleFill = inverted ? '#F2F8F4' : '#123A24';
-  const shieldFill = inverted ? '#042A16' : '#084423';
 
   return (
     <span className={`faso-logo faso-logo--${size}${inverted ? ' is-inverted' : ''}${className ? ` ${className}` : ''}`}>
       <svg
-        viewBox="0 0 380 112"
+        viewBox="0 0 380 88"
         fill="none"
         className="faso-logo-svg"
         role="img"
@@ -83,65 +84,63 @@ export function FasoLockLogo({
         >
           Sécurité. Confiance. Souveraineté.
         </text>
-
-        {/* Tapered gold divider + centered shield with gold star */}
-        <line x1="62" y1="99" x2="176" y2="99" stroke="#F2B705" strokeWidth="2.2" strokeLinecap="round" />
-        <line x1="214" y1="99" x2="328" y2="99" stroke="#F2B705" strokeWidth="2.2" strokeLinecap="round" />
-        <path
-          d="M195 88.5L206 92.6V100.2C206 105.6 201.4 109.5 195 111.2C188.6 109.5 184 105.6 184 100.2V92.6L195 88.5Z"
-          fill={shieldFill}
-          stroke="#F2B705"
-          strokeWidth="2.1"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M195 93.8L196.7 97.4L200.6 97.9L197.8 100.7L198.5 104.6L195 102.7L191.5 104.6L192.2 100.7L189.4 97.9L193.3 97.4L195 93.8Z"
-          fill="#F2B705"
-        />
       </svg>
     </span>
   );
 }
 
 export function AppFooter() {
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+
   return (
-    <footer className="pro-footer faso-footer" id="contact">
-      <div className="footer-reference-grid">
-        <a className="footer-reference-brand" href="#accueil" aria-label="FASOLOCK Accueil">
-          <FasoLockLogo inverted size="sm" />
-        </a>
+    <>
+      <footer className="pro-footer faso-footer" id="contact">
+        <div className="footer-reference-grid">
+          <a className="footer-reference-brand" href="#accueil" aria-label="FASOLOCK Accueil">
+            <FasoLockLogo inverted size="sm" />
+          </a>
 
-        <nav className="footer-reference-links" aria-label="Ressources">
-          {FOOTER_RESOURCE_LINKS.map(link => (
-            <a key={link.href + link.label} href={link.href}>{link.label}</a>
-          ))}
-        </nav>
+          <nav className="footer-reference-links" aria-label="Ressources">
+            <button
+              type="button"
+              className="footer-reference-link-btn"
+              onClick={() => setContactOpen(true)}
+            >
+              Contactez-moi
+            </button>
+            <button
+              type="button"
+              className="footer-reference-link-btn"
+              onClick={() => setPolicyOpen(true)}
+            >
+              Politique de confidentialité
+            </button>
+          </nav>
 
-        <div className="footer-reference-social">
-          <div className="footer-social-icons" aria-label="Réseaux sociaux">
-            <span title="Facebook" aria-label="Facebook">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.2v2.3H7.7v3.1h2.7v8h3.1Z" />
-              </svg>
-            </span>
-            <span title="X" aria-label="X">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m5 4 14 16M19 4 5 20" />
-              </svg>
-            </span>
-            <span title="YouTube" aria-label="YouTube">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M23 7.1a3 3 0 0 0-2.1-2.2C19 4.4 12 4.4 12 4.4s-7 0-8.9.5A3 3 0 0 0 1 7.1a31 31 0 0 0-.5 4.9 31 31 0 0 0 .5 4.9 3 3 0 0 0 2.1 2.2c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.2 31 31 0 0 0 .5-4.9 31 31 0 0 0-.5-4.9ZM9.7 15.4V8.6l5.9 3.4-5.9 3.4Z" />
-              </svg>
-            </span>
+          <div className="footer-reference-social">
+            <div className="footer-social-icons" aria-label="Réseaux sociaux">
+              <span title="Facebook" aria-label="Facebook">
+                <GoldMedallionIcon name="facebook" className="fl-gold-medallion-social" />
+              </span>
+              <span title="X" aria-label="X">
+                <GoldMedallionIcon name="x" className="fl-gold-medallion-social" />
+              </span>
+              <span title="YouTube" aria-label="YouTube">
+                <GoldMedallionIcon name="youtube" className="fl-gold-medallion-social" />
+              </span>
+            </div>
+          </div>
+
+          <div className="footer-reference-bottom">
+            <p>© 2026 FASOLOCK · <span>Burkina Faso</span></p>
           </div>
         </div>
+      </footer>
 
-        <div className="footer-reference-bottom">
-          <p>© 2026 FASOLOCK · <span>Burkina Faso</span></p>
-        </div>
-      </div>
-    </footer>
+      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+      <PrivacyPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
+    </>
   );
 }
 
