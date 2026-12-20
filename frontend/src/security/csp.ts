@@ -2,6 +2,7 @@ export interface CspBuildOptions {
   apiBaseUrl?: string;
   includeFrameAncestors?: boolean;
   allowDevInline?: boolean;
+  allowDevWs?: boolean;
 }
 
 export function resolveApiOrigin(apiBaseUrl?: string): string | null {
@@ -18,9 +19,27 @@ export function resolveApiOrigin(apiBaseUrl?: string): string | null {
   return null;
 }
 
+function toWsOrigin(httpOrigin: string): string | null {
+  try {
+    const parsed = new URL(httpOrigin);
+    if (parsed.protocol === 'https:') return `wss://${parsed.host}`;
+    if (parsed.protocol === 'http:') return `ws://${parsed.host}`;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function buildContentSecurityPolicy(options: CspBuildOptions = {}): string {
   const apiOrigin = resolveApiOrigin(options.apiBaseUrl);
-  const connectSources = apiOrigin ? `'self' ${apiOrigin}` : `'self'`;
+  const wsApiOrigin = apiOrigin ? toWsOrigin(apiOrigin) : null;
+  const connectParts = [`'self'`];
+  if (apiOrigin) connectParts.push(apiOrigin);
+  if (wsApiOrigin) connectParts.push(wsApiOrigin);
+  if (options.allowDevWs) {
+    connectParts.push('ws:', 'wss:');
+  }
+  const connectSources = Array.from(new Set(connectParts)).join(' ');
   const scriptSources = options.allowDevInline
     ? `'self' 'unsafe-inline' 'wasm-unsafe-eval'`
     : `'self' 'wasm-unsafe-eval'`;
@@ -34,6 +53,7 @@ export function buildContentSecurityPolicy(options: CspBuildOptions = {}): strin
     `font-src 'self'`,
     `img-src 'self' blob: data:`,
     `media-src 'self' mediastream: blob:`,
+    `manifest-src 'self'`,
     `connect-src ${connectSources}`,
     `object-src 'none'`,
     `base-uri 'none'`,

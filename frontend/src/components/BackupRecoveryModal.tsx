@@ -11,6 +11,7 @@ import {
   X
 } from 'lucide-react';
 import type { IdentityRotationResult } from '../crypto/backupService';
+import { evaluatePasswordPolicy, MAX_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 
 interface RotationModalProps {
   isOpen: boolean;
@@ -51,12 +52,13 @@ export function IdentityRotationModal({
   };
 
   const handleRun = async () => {
-    if (password.length < 12) {
-      setLocalError('La phrase secrète doit contenir au moins 12 caractères.');
+    const policy = evaluatePasswordPolicy(password);
+    if (!policy.isValid) {
+      setLocalError(policy.error ?? 'Mot de passe invalide.');
       return;
     }
     if (password !== passwordConfirm) {
-      setLocalError('Les deux phrases secrètes ne correspondent pas.');
+      setLocalError('Les deux mots de passe ne correspondent pas.');
       return;
     }
     if (!confirmedRisk) {
@@ -115,7 +117,7 @@ export function IdentityRotationModal({
 
               <label htmlFor="rotation-passphrase" className="auth-input-label">
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Nouvelle phrase secrète (12+ caractères)</span>
+                <span>Nouveau mot de passe (max {MAX_PASSWORD_LENGTH} car., 1 maj, 1 chiffre, 1 spécial)</span>
               </label>
               <div className="auth-input-shell">
                 <span className="auth-input-icon" aria-hidden="true">
@@ -126,9 +128,10 @@ export function IdentityRotationModal({
                   type={showPass ? 'text' : 'password'}
                   className="auth-input-control"
                   value={password}
+                  maxLength={MAX_PASSWORD_LENGTH}
                   onChange={event => setPassword(event.target.value)}
                   autoComplete="new-password"
-                  placeholder="Définissez votre phrase secrète"
+                  placeholder="Ex : Ab1@2026"
                 />
                 <button
                   type="button"
@@ -142,16 +145,17 @@ export function IdentityRotationModal({
 
               <label htmlFor="rotation-passphrase-confirm" className="auth-input-label">
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Confirmer la phrase secrète</span>
+                <span>Confirmer le mot de passe</span>
               </label>
               <input
                 id="rotation-passphrase-confirm"
                 type={showPass ? 'text' : 'password'}
                 className="cyber-input"
                 value={passwordConfirm}
+                maxLength={MAX_PASSWORD_LENGTH}
                 onChange={event => setPasswordConfirm(event.target.value)}
                 autoComplete="new-password"
-                placeholder="Répétez la phrase secrète"
+                placeholder="Répétez le mot de passe"
               />
 
               <label className={`recovery-confirm-label${confirmedRisk ? ' is-checked' : ''}`}>

@@ -125,7 +125,7 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
     expect(sodium.memcmp(derived.vlkbkfil, kit.subkeys.vlkbkfil)).toBe(true);
 
     // Stockage non-secret uniquement + test Dry-run (B-7)
-    const created = await creerIdentiteLocale('Sana', 'PhraseSecreteTest2026!');
+    const created = await creerIdentiteLocale('Sana', 'Sana#26!');
     await storeNonSecretBackupProfileMeta(created.profil.empreinte, {
       backupId: kit.subkeys.backupId,
       bkSignPubHex: kit.subkeys.bkSignPubHex,
@@ -164,10 +164,10 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
     vi.stubGlobal('localStorage', storage);
     vi.stubGlobal('window', { localStorage: storage });
 
-    const oldPassword = 'AnciennePhraseTresLongue#2026';
-    const newPassword = 'NouvellePhraseAppareilVierge#2026';
+    const oldPassword = 'Awa#2026';
+    const newPassword = 'NewA#26!';
     const created = await creerIdentiteLocale('Awa', oldPassword);
-    const contactIdentity = await creerIdentiteLocale('Moussa', 'AutrePhraseTresLongue#2026');
+    const contactIdentity = await creerIdentiteLocale('Moussa', 'Mou$2026');
     verrouillerSession();
 
     // Se reconnecter en tant qu'Awa
@@ -311,11 +311,11 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
     vi.stubGlobal('window', { localStorage: storage });
 
     const sodium = await getSodium();
-    const session = await creerIdentiteLocale('Yacouba', 'MotDePasseAvantVol#2026');
-    const peer = await creerIdentiteLocale('Salimata', 'AutreMotDePasse#2026');
+    const session = await creerIdentiteLocale('Yacouba', 'Yac#2026');
+    const peer = await creerIdentiteLocale('Salimata', 'Sal$2026');
     verrouillerSession();
 
-    const unlocked = await authentifierIdentite('Yacouba', 'MotDePasseAvantVol#2026');
+    const unlocked = await authentifierIdentite('Yacouba', 'Yac#2026');
     await saveStoredContact(unlocked.profil.empreinte, {
       id: 'c-sali',
       name: 'Salimata',
@@ -352,7 +352,7 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
     const rotation = await rotateCompromisedIdentity({
       oldProfil: unlocked.profil,
       oldSubkeys: unlocked.subkeys,
-      newPassword: 'NouveauMotDePassePostVol#2026'
+      newPassword: 'PstV#26!'
     });
 
     expect(rotation.unlocked.profil.empreinte).not.toBe(unlocked.profil.empreinte);
@@ -561,7 +561,7 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
       })
     );
 
-    const session = await creerIdentiteLocale('Binta', 'BintaPhraseSecrete2026!');
+    const session = await creerIdentiteLocale('Binta', 'Bin#2026');
     await saveVaultEntry(session.profil.empreinte, 'VLK3:remote', {
       contactName: 'Issa',
       direction: 'received',
@@ -617,7 +617,7 @@ describe('Phase 4 — Kit 24 mots BIP-39, .vlkbackup, rotation perte/vol & ancra
 
     const restoredRemote = await restoreFromRemoteBackupServer({
       mnemonic: kit.mnemonic,
-      newPassword: 'NouveauMotDePasseRemote#2026',
+      newPassword: 'Rem@26!A',
       registryOptions: regOpts
     });
     expect(restoredRemote.unlocked.profil.empreinte).toBe(session.profil.empreinte);

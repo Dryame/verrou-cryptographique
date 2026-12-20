@@ -35,6 +35,7 @@ interface WorkspaceTabShellProps {
   onNavigateTab: (tab: WorkspaceTabId) => void;
   onOpenProfile: () => void;
   onLogout: () => void;
+  incomingCount?: number;
   children: React.ReactNode;
 }
 
@@ -68,6 +69,7 @@ export function WorkspaceTabShell({
   onNavigateTab,
   onOpenProfile,
   onLogout,
+  incomingCount = 0,
   children
 }: WorkspaceTabShellProps) {
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -182,6 +184,11 @@ export function WorkspaceTabShell({
                         <span className="ws-sidebar-item-sublabel">{item.sidebarSublabel}</span>
                       )}
                     </span>
+                    {item.id === 'dechiffrer' && incomingCount > 0 && (
+                      <span className="ws-nav-badge" aria-label={`${incomingCount} message${incomingCount > 1 ? 's' : ''} reçu${incomingCount > 1 ? 's' : ''}`}>
+                        {incomingCount > 99 ? '99+' : incomingCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -364,6 +371,11 @@ export function WorkspaceTabShell({
             >
               <span className="ws-mobile-nav-icon" aria-hidden="true">
                 <TabMedallionIcon tab={item.id} active={isActive} className="ws-medallion-svg is-mobile" />
+                {item.id === 'dechiffrer' && incomingCount > 0 && (
+                  <span className="ws-nav-badge is-mobile">
+                    {incomingCount > 99 ? '99+' : incomingCount}
+                  </span>
+                )}
               </span>
               <span className="ws-mobile-nav-label">{item.sidebarLabel}</span>
             </button>

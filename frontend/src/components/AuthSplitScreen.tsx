@@ -14,6 +14,7 @@ import {
   Zap
 } from 'lucide-react';
 import { FasoLockLogo } from './BrandChrome';
+import { evaluatePasswordPolicy, MAX_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 
 export type AuthScreenMode = 'login' | 'register';
 
@@ -44,10 +45,19 @@ interface PassphraseFieldProps {
   placeholder: string;
   value: string;
   autoComplete: string;
+  maxLength?: number;
   onChange: (value: string) => void;
 }
 
-function PassphraseField({ id, label, placeholder, value, autoComplete, onChange }: PassphraseFieldProps) {
+function PassphraseField({
+  id,
+  label,
+  placeholder,
+  value,
+  autoComplete,
+  maxLength,
+  onChange
+}: PassphraseFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -65,6 +75,7 @@ function PassphraseField({ id, label, placeholder, value, autoComplete, onChange
           type={visible ? 'text' : 'password'}
           placeholder={placeholder}
           value={value}
+          maxLength={maxLength}
           onChange={event => onChange(event.target.value)}
           className="auth-input-control"
           autoComplete={autoComplete}
@@ -83,32 +94,21 @@ function PassphraseField({ id, label, placeholder, value, autoComplete, onChange
 }
 
 function PassphraseStrengthMeter({ value }: { value: string }) {
-  const hasLen12 = value.length >= 12;
-  const hasLen16 = value.length >= 16;
-  const hasVariety =
-    (/[a-z]/.test(value) ? 1 : 0) +
-    (/[A-Z]/.test(value) ? 1 : 0) +
-    (/\d/.test(value) ? 1 : 0) +
-    (/[^A-Za-z0-9]/.test(value) ? 1 : 0);
-
-  const score = !value
-    ? 0
-    : !hasLen12
-      ? 1
-      : hasLen16 && hasVariety >= 3
-        ? 4
-        : hasVariety >= 3 || hasLen16
-          ? 3
-          : 2;
-
+  const policy = evaluatePasswordPolicy(value);
+  const rules = [
+    { label: `Max ${MAX_PASSWORD_LENGTH} car.`, ok: policy.maxLengthOk },
+    { label: '1 majuscule', ok: policy.hasUppercase },
+    { label: '1 chiffre', ok: policy.hasDigit },
+    { label: '1 car. spécial', ok: policy.hasSpecial }
+  ];
+  const passedCount = rules.filter(rule => rule.ok).length;
+  const score = !value ? 0 : passedCount;
   const tone = score <= 1 ? 'is-weak' : score === 2 ? 'is-fair' : score === 3 ? 'is-good' : 'is-strong';
-  const statusLabel = !hasLen12
-    ? `Robustesse : insuffisante (${12 - value.length} car. restants)`
-    : score === 4
-      ? 'Robustesse : excellente'
-      : score === 3
-        ? 'Robustesse : forte'
-        : 'Robustesse : correcte';
+  const statusLabel = !value
+    ? `Max ${MAX_PASSWORD_LENGTH} caractères requis`
+    : policy.isValid
+      ? 'Mot de passe conforme'
+      : `Critères validés : ${passedCount}/4`;
 
   return (
     <div className="auth-pass-strength" aria-live="polite">
@@ -119,7 +119,15 @@ function PassphraseStrengthMeter({ value }: { value: string }) {
       </div>
       <div className="auth-pass-strength-meta">
         <span>{statusLabel}</span>
-        <span>{value.length}/12+ car.</span>
+        <span>{value.normalize('NFC').length}/{MAX_PASSWORD_LENGTH} car.</span>
+      </div>
+      <div className="auth-pass-rules" aria-label="Critères du mot de passe">
+        {rules.map(rule => (
+          <span key={rule.label} className={`auth-pass-rule${rule.ok ? ' is-ok' : ''}`}>
+            <Check className="w-3 h-3" aria-hidden="true" />
+            <span>{rule.label}</span>
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -211,11 +219,6 @@ export function AuthSplitScreen({
                   aria-hidden="true"
                 >
                   <defs>
-                    <radialGradient id="authGoldSphere" cx="35%" cy="28%" r="70%">
-                      <stop offset="0%" stopColor="#FFF08A" />
-                      <stop offset="55%" stopColor="#F9C307" />
-                      <stop offset="100%" stopColor="#CF8800" />
-                    </radialGradient>
                     <filter id="authOrbitGlow" x="-20%" y="-20%" width="140%" height="140%">
                       <feGaussianBlur stdDeviation="4" result="blur" />
                       <feMerge>
@@ -236,14 +239,6 @@ export function AuthSplitScreen({
                     strokeWidth="4.5"
                     filter="url(#authOrbitGlow)"
                   />
-
-                  {/* Sphères haut-droite */}
-                  <circle cx="426" cy="136" r="19" fill="url(#authGoldSphere)" />
-                  <circle cx="458" cy="158" r="8" fill="#FFFFFF" />
-
-                  {/* Sphères bas-gauche */}
-                  <circle cx="76" cy="368" r="12" fill="#FFFFFF" />
-                  <circle cx="110" cy="408" r="22" fill="url(#authGoldSphere)" />
                 </svg>
 
                 <div className="auth-orbital-content">
@@ -347,10 +342,11 @@ export function AuthSplitScreen({
 
                   <PassphraseField
                     id="login-passphrase"
-                    label="Phrase secrète"
-                    placeholder="Votre phrase secrète"
+                    label="Mot de passe"
+                    placeholder={isRegister ? 'Ex : Ab1@2026' : 'Votre mot de passe'}
                     value={loginPass}
                     autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    maxLength={isRegister ? MAX_PASSWORD_LENGTH : undefined}
                     onChange={onLoginPassChange}
                   />
 
@@ -359,10 +355,11 @@ export function AuthSplitScreen({
                       <PassphraseStrengthMeter value={loginPass} />
                       <PassphraseField
                         id="login-passphrase-confirm"
-                        label="Confirmer la phrase secrète"
-                        placeholder="Répétez votre phrase secrète"
+                        label="Confirmer le mot de passe"
+                        placeholder="Répétez votre mot de passe"
                         value={loginPassConfirm}
                         autoComplete="new-password"
+                        maxLength={MAX_PASSWORD_LENGTH}
                         onChange={onLoginPassConfirmChange}
                       />
                     </>

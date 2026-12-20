@@ -43,6 +43,9 @@ export default defineConfig(({ mode }) => {
           short_name: 'FASOLOCK',
           description:
             'Messagerie et registre d’identités chiffrés de bout en bout, avec clés conservées exclusivement sur votre appareil.',
+          lang: 'fr',
+          dir: 'ltr',
+          categories: ['security', 'productivity', 'utilities'],
           theme_color: '#064e2b',
           background_color: '#f5f7f6',
           display: 'standalone',
@@ -69,9 +72,48 @@ export default defineConfig(({ mode }) => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Écrire un message',
+              short_name: 'Écrire',
+              description: 'Chiffrer et envoyer un message ou un fichier',
+              url: `${basePath}?tab=chiffrer`,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Messages reçus',
+              short_name: 'Reçus',
+              description: 'Consulter et ouvrir les messages reçus',
+              url: `${basePath}?tab=dechiffrer`,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Contacts',
+              short_name: 'Contacts',
+              description: 'Gérer et vérifier vos correspondants',
+              url: `${basePath}?tab=contacts`,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Coffre personnel',
+              short_name: 'Coffre',
+              description: 'Accéder à vos archives chiffrées locales',
+              url: `${basePath}?tab=coffre`,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
+          share_target: {
+            action: basePath,
+            method: 'GET',
+            params: {
+              title: 'share_title',
+              text: 'share_text',
+              url: 'share_url',
+            },
+          },
           file_handlers: [
             {
-              action: '/',
+              action: basePath,
               accept: {
                 'application/vnd.fasolock.vlk': ['.vlk'],
                 'text/plain': ['.vlk'],
@@ -81,6 +123,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          navigateFallbackDenylist: [/^\/api\//, /^\/ws\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,wasm,woff2,woff}'],
           globIgnores: [
             '**/assets/aistudio/image_*',

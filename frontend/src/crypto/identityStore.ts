@@ -15,6 +15,7 @@ import {
 } from './sessionMemory';
 import { getSodium } from './sodium';
 import { withTabLock } from './tabCoordination';
+import { assertPasswordPolicy } from '../utils/passwordPolicy';
 
 export { verrouillerSession };
 export type { KdfProfile, SousClesSession };
@@ -684,6 +685,7 @@ export async function creerIdentiteLocale(
   }
 
   const pwNorm = normaliserMotDePasse(password);
+  assertPasswordPolicy(pwNorm);
   return withTabLock(`verrou-identities-${usernameNorm}`, async () => {
     const sodium = await getSodium();
     const db = await ouvrirBase();
@@ -777,9 +779,7 @@ export async function importRestoredIdentityV2(options: {
     throw new Error('Nom d’utilisateur restauré invalide.');
   }
   const pwNorm = normaliserMotDePasse(options.newPassword);
-  if (pwNorm.length < 12) {
-    throw new Error('La nouvelle phrase secrète doit contenir au moins 12 caractères.');
-  }
+  assertPasswordPolicy(pwNorm);
   if (options.cleRacine.length !== 32) {
     throw new Error('Clé racine restaurée invalide (32 octets requis).');
   }
@@ -865,9 +865,7 @@ export async function rotateIdentityRecordV2(options: {
     throw new Error('Nom d’utilisateur invalide pour la rotation.');
   }
   const pwNorm = normaliserMotDePasse(options.password);
-  if (pwNorm.length < 12) {
-    throw new Error('La phrase secrète de protection doit contenir au moins 12 caractères.');
-  }
+  assertPasswordPolicy(pwNorm);
   if (options.newCleRacine.length !== 32) {
     throw new Error('Nouvelle clé racine invalide.');
   }

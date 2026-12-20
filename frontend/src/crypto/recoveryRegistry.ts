@@ -31,6 +31,28 @@ export function isRegistryConfigured(override?: string): boolean {
   return Boolean(getApiBaseUrl(override));
 }
 
+const PLACEHOLDER_PUBKEY_HEX = '0'.repeat(64);
+
+export function isRegistryActive(options?: RegistryVerificationOptions): boolean {
+  const base = getApiBaseUrl(options?.apiBaseUrl);
+  if (!base) return false;
+  const pub = (options?.registryPubKeyHex ?? import.meta.env.VITE_REGISTRY_PUBKEY_HEX ?? '')
+    .trim()
+    .toLowerCase();
+  if (!HEX_64_REGEX.test(pub) || pub === PLACEHOLDER_PUBKEY_HEX) return false;
+  try {
+    const origin =
+      typeof globalThis.location !== 'undefined' && globalThis.location?.origin
+        ? globalThis.location.origin
+        : 'http://localhost';
+    const parsed = new URL(base, origin);
+    if (parsed.hostname.endsWith('.example')) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export function getPinnedRegistryPubKeyHex(override?: string): string {
   const raw = (override ?? import.meta.env.VITE_REGISTRY_PUBKEY_HEX ?? '').trim().toLowerCase();
   if (!HEX_64_REGEX.test(raw)) {

@@ -13,6 +13,7 @@ import { useAuthSession } from './hooks/useAuthSession';
 import { useContacts } from './hooks/useContacts';
 import { useDecryptFlow } from './hooks/useDecryptFlow';
 import { SELF_RECIPIENT_ID, useEncryptFlow } from './hooks/useEncryptFlow';
+import { useRelayMessaging } from './hooks/useRelayMessaging';
 import { useVault } from './hooks/useVault';
 import { clearMagicFragmentFromUrl, createInviteUrl, parseMagicFragment } from './utils/magicLinks';
 
@@ -175,6 +176,11 @@ export default function App() {
     auth.profil && contactsState.contactsLoadedForFingerprint === auth.profil.empreinte
   );
 
+  const relay = useRelayMessaging({
+    isUnlocked: auth.isUnlocked,
+    profil: auth.profil
+  });
+
   const encrypt = useEncryptFlow({
     profil: auth.profil,
     activeDisplayName,
@@ -187,7 +193,8 @@ export default function App() {
     setClipboardNote,
     onStartCryptoOperation: startCryptoOperation,
     onUpdateCryptoProgress: setCryptoProgress,
-    onClearCryptoController: clearCryptoController
+    onClearCryptoController: clearCryptoController,
+    onSendViaRelay: relay.sendEncryptedViaRelay
   });
 
   useEffect(() => {
@@ -229,6 +236,7 @@ export default function App() {
   const { resetVaultState } = vault;
   const { resetEncryptState } = encrypt;
   const { resetDecryptState } = decrypt;
+  const { resetRelayState } = relay;
 
   useEffect(() => {
     return () => {
@@ -240,6 +248,7 @@ export default function App() {
     lockCleanupRef.current = () => {
       cancelActiveCryptoOperation();
       clearScheduledClipboardTimers();
+      resetRelayState();
       resetContactsState();
       resetVaultState();
       resetEncryptState();
@@ -260,6 +269,7 @@ export default function App() {
     resetContactsState,
     resetDecryptState,
     resetEncryptState,
+    resetRelayState,
     resetVaultState
   ]);
 
@@ -276,9 +286,57 @@ export default function App() {
       setShowHome(false);
     };
 
+    const consumeShareTargetQuery = () => {
+      const params = new URLSearchParams(window.location.search);
+      const sharedText = (params.get('share_text') || params.get('share_url') || '').trim();
+      const quickTab = params.get('tab');
+      if (!sharedText && !quickTab) return;
+
+      if (sharedText) {
+        if (sharedText.startsWith('VERROU-CARTE:')) {
+          setPendingInviteCard(sharedText);
+        } else if (sharedText.startsWith('VLK3:') || sharedText.startsWith('VLK2:')) {
+          setPendingOpenCipher(sharedText);
+        } else if (sharedText.startsWith('http://') || sharedText.startsWith('https://')) {
+          try {
+            const parsedUrl = new URL(sharedText);
+            const magic = parseMagicFragment(parsedUrl.hash);
+            if (magic?.kind === 'invite') {
+              setPendingInviteCard(magic.cardText);
+            } else if (magic?.kind === 'open') {
+              setPendingOpenCipher(magic.cipherText);
+            }
+          } catch {
+            // ignore non-magic URLs
+          }
+        }
+        setShowHome(false);
+      }
+
+      if (
+        quickTab === 'chiffrer' ||
+        quickTab === 'dechiffrer' ||
+        quickTab === 'contacts' ||
+        quickTab === 'coffre'
+      ) {
+        setActiveTab(quickTab);
+        setShowHome(false);
+      }
+
+      params.delete('share_text');
+      params.delete('share_url');
+      params.delete('share_title');
+      params.delete('tab');
+      const nextSearch = params.toString();
+      const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', cleanUrl);
+    };
+
     let active = true;
     queueMicrotask(() => {
-      if (active) consumeHashFragment();
+      if (!active) return;
+      consumeHashFragment();
+      consumeShareTargetQuery();
     });
     window.addEventListener('hashchange', consumeHashFragment);
     return () => {
@@ -473,6 +531,7 @@ export default function App() {
           onNavigateTab={navigateToTab}
           onOpenProfile={() => navigateToTab('parametres', 'profil')}
           onLogout={auth.handleLogout}
+          incomingCount={relay.incomingCount}
         >
           {auth.selfRegistryAlert && (
             <div className="fl-self-registry-banner" role="alert">
@@ -555,6 +614,7 @@ export default function App() {
                 autoArchiveOnEncrypt={auth.settings.autoArchiveOnEncrypt}
                 onConfirmContactVerified={id => contactsState.handleToggleContactVerified(id, true)}
                 onOpenContacts={() => navigateToTab('contacts')}
+                relayDeliveryNote={encrypt.relayDeliveryNote}
               />
             )}
 
@@ -589,6 +649,10 @@ export default function App() {
                   copied={copied}
                   onCopyText={text => void copyToClipboard(text)}
                   onOpenVault={() => navigateToTab('coffre')}
+                  incomingEnvelopes={relay.incomingEnvelopes}
+                  contacts={contactsState.contacts}
+                  onOpenRelayEnvelope={item => void decrypt.handleOpenRelayEnvelope(item, relay.ackIncoming)}
+                  onDismissRelayEnvelope={id => void relay.dismissIncoming(id)}
                 />
               </Suspense>
             )}

@@ -14,6 +14,12 @@ import {
 } from '../utils/filePreview';
 import { createOpenMessageUrl } from '../utils/magicLinks';
 import { sanitizeProgressStage, sanitizeUiErrorMessage } from '../utils/uiMessages';
+import {
+  bytesToBase64,
+  RELAY_MAX_AUTO_FILE_BYTES,
+  type SendRelayEnvelopeInput,
+  type SendRelayEnvelopeResult
+} from '../crypto/relayClient';
 import type { EncryptedEnvelopeMeta } from './useVault';
 
 export const SELF_RECIPIENT_ID = '__self__';
@@ -37,6 +43,7 @@ interface UseEncryptFlowOptions {
   onStartCryptoOperation: (progress: { percent: number; stage: string }) => AbortController;
   onUpdateCryptoProgress: (progress: { percent: number; stage: string } | null) => void;
   onClearCryptoController: (controller: AbortController) => void;
+  onSendViaRelay?: (input: SendRelayEnvelopeInput) => Promise<SendRelayEnvelopeResult>;
 }
 
 export function useEncryptFlow({
@@ -51,7 +58,8 @@ export function useEncryptFlow({
   setClipboardNote,
   onStartCryptoOperation,
   onUpdateCryptoProgress,
-  onClearCryptoController
+  onClearCryptoController,
+  onSendViaRelay
 }: UseEncryptFlowOptions) {
   const [message, setMessage] = useState('');
   const [encryptMode, setEncryptMode] = useState<'message' | 'file'>('message');
@@ -67,6 +75,7 @@ export function useEncryptFlow({
   const [showCiphertext, setShowCiphertext] = useState(false);
   const [cipherArchived, setCipherArchived] = useState(false);
   const [encryptCount, setEncryptCount] = useState(0);
+  const [relayDeliveryNote, setRelayDeliveryNote] = useState('');
 
   const encryptedFileInput = useRef<HTMLInputElement>(null);
   const attachedPreviewObjectUrlRef = useRef<string | null>(null);
@@ -149,6 +158,7 @@ export function useEncryptFlow({
     setIsEncryptedFileEnvelope(false);
     setShowCiphertext(false);
     setCipherArchived(false);
+    setRelayDeliveryNote('');
   }, []);
 
   const resetEncryptState = useCallback(() => {
@@ -379,6 +389,50 @@ export function useEncryptFlow({
         setCipherArchived(false);
       }
 
+      setRelayDeliveryNote('');
+      if (!isSelfRecipient && recipient.verifiedOutOfBand && onSendViaRelay) {
+        if (currentFile && vlkResult.bytes.byteLength > RELAY_MAX_AUTO_FILE_BYTES) {
+          setRelayDeliveryNote(
+            'Fichier trop volumineux pour le relais automatique (> 16 Mo). Utilisez Télécharger ou Partager.'
+          );
+        } else {
+          setRelayDeliveryNote(`Transmission sécurisée vers ${recipient.name}…`);
+          const relayPayload: SendRelayEnvelopeInput = currentFile
+            ? {
+                id: vlkResult.msgId,
+                recipientFingerprint: recipient.empreinte,
+                kind: 'file',
+                encoding: 'vlk3-binary-b64',
+                fileName: `${attachmentName}.vlk`,
+                sizeBytes: currentFile.size,
+                envelope: bytesToBase64(vlkResult.bytes)
+              }
+            : {
+                id: vlkResult.msgId,
+                recipientFingerprint: recipient.empreinte,
+                kind: 'message',
+                encoding: 'armor',
+                sizeBytes: cipher.length,
+                envelope: cipher
+              };
+
+          void onSendViaRelay(relayPayload).then(res => {
+            if (res.ok) {
+              const deliveryMsg = res.deliveredLive
+                ? `Transmis automatiquement à ${recipient.name} (reçu en direct dans FASOLOCK).`
+                : `Transmis au relais chiffré pour ${recipient.name} (s’affichera dès son ouverture de FASOLOCK).`;
+              setRelayDeliveryNote(deliveryMsg);
+              setClipboardNote(deliveryMsg);
+            } else {
+              const fallbackMsg = res.error
+                ? `${res.error} Vous pouvez toujours copier ou partager l’enveloppe manuellement.`
+                : 'Relais indisponible. Vous pouvez copier ou partager l’enveloppe manuellement.';
+              setRelayDeliveryNote(fallbackMsg);
+            }
+          });
+        }
+      }
+
       return { cipher, attachmentName, isFile: Boolean(currentFile) };
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -399,6 +453,7 @@ export function useEncryptFlow({
     isSelfRecipient,
     message,
     onClearCryptoController,
+    onSendViaRelay,
     onStartCryptoOperation,
     onUpdateCryptoProgress,
     persistToVault,
@@ -498,6 +553,7 @@ export function useEncryptFlow({
     setShowCiphertext,
     cipherArchived,
     encryptCount,
+    relayDeliveryNote,
     encryptedFileInput,
     canNativeShareFile,
     clearAttachedFile,

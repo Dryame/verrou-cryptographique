@@ -22,6 +22,7 @@ import {
 } from '../utils/filePreview';
 import { parseMagicFragment } from '../utils/magicLinks';
 import { sanitizeProgressStage, sanitizeUiErrorMessage } from '../utils/uiMessages';
+import { base64ToBytes, type IncomingRelayEnvelope } from '../crypto/relayClient';
 import type { EncryptedEnvelopeMeta } from './useVault';
 
 interface FichierDechiffre {
@@ -367,10 +368,10 @@ export function useDecryptFlow({
   const executeDecryptVlk3Source = useCallback(async (
     source: Blob | Uint8Array,
     armoredCipherString: string
-  ) => {
+  ): Promise<boolean> => {
     if (!profil) {
       setClipboardNote('Déverrouillez votre espace pour ouvrir ce contenu.');
-      return;
+      return false;
     }
 
     const controller = onStartCryptoOperation({
@@ -417,6 +418,7 @@ export function useDecryptFlow({
         routeBoundInSignature: true,
         archiveMode: settings.autoArchiveOnDecrypt ? 'received-auto' : 'received-manual'
       });
+      return true;
     } catch (error) {
       replaceDecryptedFile(null);
       setDecryptedText(null);
@@ -430,6 +432,7 @@ export function useDecryptFlow({
       } else {
         setClipboardNote(sanitizeUiErrorMessage(error, 'Impossible d’ouvrir ce contenu.'));
       }
+      return false;
     } finally {
       onClearCryptoController(controller);
       onUpdateCryptoProgress(null);
@@ -448,29 +451,29 @@ export function useDecryptFlow({
     verifySenderOrSelf
   ]);
 
-  const executeDecryptPayload = useCallback(async (rawPayload: string) => {
+  const executeDecryptPayload = useCallback(async (rawPayload: string): Promise<boolean> => {
     const encryptedPayload = rawPayload.trim();
     if (!encryptedPayload) {
       setClipboardNote('Déposez un fichier protégé ou collez le message reçu.');
-      return;
+      return false;
     }
     if (!encryptedPayload.startsWith('VLK3:') && !encryptedPayload.startsWith('VLK2:')) {
       setClipboardNote('Ce contenu ne correspond pas à un format FASOLOCK valide.');
-      return;
+      return false;
     }
     if (!profil) {
       setClipboardNote('Déverrouillez votre espace pour ouvrir ce contenu.');
-      return;
+      return false;
     }
 
     if (encryptedPayload.startsWith('VLK3:')) {
       try {
         const binaryBytes = await unwrapVlk3Armor(encryptedPayload);
-        await executeDecryptVlk3Source(binaryBytes, encryptedPayload);
+        return await executeDecryptVlk3Source(binaryBytes, encryptedPayload);
       } catch (error) {
         setClipboardNote(sanitizeUiErrorMessage(error, 'Enveloppe invalide ou corrompue.'));
+        return false;
       }
-      return;
     }
 
     // Rétrocompatibilité format précédent : lecture seule avec avertissement explicite
@@ -505,6 +508,7 @@ export function useDecryptFlow({
         archiveMode: settings.autoArchiveOnDecrypt ? 'received-auto' : 'received-manual',
         legacyWarning
       });
+      return true;
     } catch (error) {
       replaceDecryptedFile(null);
       setDecryptedText(null);
@@ -513,6 +517,7 @@ export function useDecryptFlow({
       setDecryptedArchived(false);
       setCanArchiveDecryptedEntry(false);
       setClipboardNote(sanitizeUiErrorMessage(error, 'Impossible d’ouvrir ce contenu.'));
+      return false;
     }
   }, [
     blockedFingerprintsSet,
@@ -750,6 +755,33 @@ export function useDecryptFlow({
     await executeDecryptPayload(entry.ciphertext);
   }, [contacts, executeDecryptPayload, onActivateDecryptTab, presentDecryptedOutput, profil, setClipboardNote, setDecryptionSource]);
 
+  const handleOpenRelayEnvelope = useCallback(async (
+    item: IncomingRelayEnvelope,
+    onAck: (id: string) => Promise<void> | void
+  ) => {
+    onActivateDecryptTab();
+    setDecryptionSource('', 'Vérification et ouverture du message reçu…');
+    let opened = false;
+    if (item.encoding === 'vlk3-binary-b64') {
+      try {
+        const rawBytes = base64ToBytes(item.envelope);
+        const safeName = sanitizeDownloadFilename(item.fileName || 'message.vlk');
+        const binaryCopy = new ArrayBuffer(rawBytes.byteLength);
+        new Uint8Array(binaryCopy).set(rawBytes);
+        const fileObj = new File([binaryCopy], safeName, { type: 'application/octet-stream' });
+        opened = await executeDecryptVlk3Source(fileObj, '');
+      } catch {
+        setClipboardNote('Impossible de décoder le fichier reçu depuis le relais.');
+        opened = false;
+      }
+    } else {
+      opened = await executeDecryptPayload(item.envelope);
+    }
+    if (opened) {
+      await onAck(item.id);
+    }
+  }, [executeDecryptPayload, executeDecryptVlk3Source, onActivateDecryptTab, setClipboardNote, setDecryptionSource]);
+
   return {
     decryptInput,
     decryptedText,
@@ -769,6 +801,7 @@ export function useDecryptFlow({
     handleEncryptedFileChange,
     handleDecrypt,
     handleSaveToVault,
-    handleOpenVaultEntry
+    handleOpenVaultEntry,
+    handleOpenRelayEnvelope
   };
 }

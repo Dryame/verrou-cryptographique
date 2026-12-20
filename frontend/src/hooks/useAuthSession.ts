@@ -21,6 +21,7 @@ import {
 } from '../crypto/identityStore';
 import {
   enregistrerIdentite,
+  isRegistryActive,
   revoquerIdentite,
   verifierPropreIdentiteRegistre
 } from '../crypto/recoveryRegistry';
@@ -38,6 +39,7 @@ import {
   saveWorkspaceSettings,
   type WorkspaceUserSettings
 } from '../data/settingsStore';
+import { evaluatePasswordPolicy } from '../utils/passwordPolicy';
 import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 
 const PROFILE_PHOTO_KEY_PREFIX = 'fasolock_profile_photo_';
@@ -378,12 +380,13 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
       return;
     }
     if (authMode === 'register') {
-      if (loginPass.length < 12) {
-        setLoginError('La phrase secrète doit contenir au moins 12 caractères.');
+      const policy = evaluatePasswordPolicy(loginPass);
+      if (!policy.isValid) {
+        setLoginError(policy.error ?? 'Mot de passe invalide.');
         return;
       }
       if (loginPass !== loginPassConfirm) {
-        setLoginError('Les deux phrases secrètes ne correspondent pas.');
+        setLoginError('Les deux mots de passe ne correspondent pas.');
         return;
       }
       const exists = await verifierIdentiteLocaleExiste(username);
@@ -400,7 +403,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
           ? await creerIdentiteLocale(username, loginPass)
           : await authentifierIdentite(username, loginPass);
       const identity = loaded.profil;
-      if (authMode === 'register') {
+      if (authMode === 'register' && isRegistryActive()) {
         createdEmpreinteOnRegister = identity.empreinte;
         await enregistrerIdentite(identity);
         createdEmpreinteOnRegister = null;

@@ -6,14 +6,17 @@ import {
   Download,
   Eye,
   FileText,
+  Inbox,
   Maximize2,
   MessageSquare,
   RotateCcw,
   ShieldCheck,
-  UploadCloud
+  UploadCloud,
+  X
 } from 'lucide-react';
+import type { IncomingRelayEnvelope } from '../crypto/relayClient';
 import type { EncryptedEnvelopeMeta } from '../hooks/useVault';
-import type { FichierPrevisualisable, PreviewKind } from '../types/workspace';
+import type { Contact, FichierPrevisualisable, PreviewKind } from '../types/workspace';
 import { formatFileSize, sanitizeDownloadFilename } from '../utils/filePreview';
 import { sanitizeProgressStage } from '../utils/uiMessages';
 
@@ -46,6 +49,10 @@ interface DecryptPanelProps {
   copied?: boolean;
   onCopyText?: (text: string) => void;
   onOpenVault?: () => void;
+  incomingEnvelopes?: IncomingRelayEnvelope[];
+  contacts?: Contact[];
+  onOpenRelayEnvelope?: (item: IncomingRelayEnvelope) => void;
+  onDismissRelayEnvelope?: (id: string) => void;
 }
 
 export function DecryptPanel({
@@ -76,12 +83,85 @@ export function DecryptPanel({
   clipboardNote,
   copied = false,
   onCopyText,
-  onOpenVault
+  onOpenVault,
+  incomingEnvelopes = [],
+  contacts = [],
+  onOpenRelayEnvelope,
+  onDismissRelayEnvelope
 }: DecryptPanelProps) {
+  const resolveSenderLabel = (senderFingerprint: string): string => {
+    const matched = contacts.find(
+      c => c.empreinte.toLowerCase() === senderFingerprint.toLowerCase()
+    );
+    if (matched) return matched.name;
+    return `Expéditeur ${senderFingerprint.slice(0, 8)}…`;
+  };
+
+  const formatReceivedTime = (iso: string): string => {
+    try {
+      return new Intl.DateTimeFormat('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(new Date(iso));
+    } catch {
+      return '';
+    }
+  };
+
   return (
     <div className="ws-tab-grid ws-tab-grid--decrypt ws-tab-grid--single">
       {!decryptedText ? (
         <div className="fl-decrypt-transparent-shell">
+          {incomingEnvelopes.length > 0 && (
+            <section className="fl-relay-inbox" aria-label="Messages reçus automatiquement">
+              <header className="fl-relay-inbox-head">
+                <Inbox className="w-4 h-4" aria-hidden="true" />
+                <strong>Reçus automatiquement ({incomingEnvelopes.length})</strong>
+              </header>
+              <ul className="fl-relay-inbox-list">
+                {incomingEnvelopes.map(item => (
+                  <li key={item.id} className="fl-relay-inbox-row">
+                    <span className="fl-relay-inbox-icon" aria-hidden="true">
+                      {item.kind === 'file' ? (
+                        <FileText className="w-4 h-4" />
+                      ) : (
+                        <MessageSquare className="w-4 h-4" />
+                      )}
+                    </span>
+                    <div className="fl-relay-inbox-meta">
+                      <strong>{resolveSenderLabel(item.senderFingerprint)}</strong>
+                      <span>
+                        {item.kind === 'file'
+                          ? `${item.fileName || 'Fichier chiffré'} · ${formatFileSize(item.sizeBytes)}`
+                          : 'Message chiffré'}
+                        {formatReceivedTime(item.createdAt) ? ` · ${formatReceivedTime(item.createdAt)}` : ''}
+                      </span>
+                    </div>
+                    <div className="fl-relay-inbox-actions">
+                      <button
+                        type="button"
+                        className="fl-relay-open-btn"
+                        disabled={Boolean(cryptoProgress)}
+                        onClick={() => onOpenRelayEnvelope?.(item)}
+                      >
+                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Ouvrir</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="fl-relay-dismiss-btn"
+                        onClick={() => onDismissRelayEnvelope?.(item.id)}
+                        aria-label="Retirer de la boîte de réception"
+                        title="Retirer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <div className="fl-decrypt-transparent-head">
             <label htmlFor="encrypted-message" className="fl-decrypt-transparent-label">
               Coller ou importer un message

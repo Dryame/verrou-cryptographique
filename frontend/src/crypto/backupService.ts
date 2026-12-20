@@ -22,6 +22,7 @@ import {
 import { enregistrerIdentite, revoquerIdentite } from './recoveryRegistry';
 import { getActiveSubkeys, type SousClesSession } from './sessionMemory';
 import { getSodium } from './sodium';
+import { assertPasswordPolicy } from '../utils/passwordPolicy';
 import {
   assertValidFingerprint,
   decryptRawWithKey,
@@ -750,9 +751,7 @@ export async function rotateCompromisedIdentity(options: {
   if (!oldSubkeys) {
     throw new Error('Session verrouillée : impossible d’exécuter la rotation d’identité.');
   }
-  if (options.newPassword.normalize('NFC').length < 12) {
-    throw new Error('La phrase secrète doit contenir au moins 12 caractères.');
-  }
+  assertPasswordPolicy(options.newPassword);
 
   const oldVaultKeyCopy = new Uint8Array(oldSubkeys.cleVault);
   const oldFilesKeyCopy = new Uint8Array(oldSubkeys.cleFiles);

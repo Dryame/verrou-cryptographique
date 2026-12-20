@@ -60,6 +60,7 @@ interface EncryptPanelProps {
   autoArchiveOnEncrypt: boolean;
   onConfirmContactVerified: (contactId: string) => Promise<void>;
   onOpenContacts: () => void;
+  relayDeliveryNote?: string;
 }
 
 export function EncryptPanel({
@@ -103,7 +104,8 @@ export function EncryptPanel({
   onSaveEncryptedToVault,
   autoArchiveOnEncrypt,
   onConfirmContactVerified,
-  onOpenContacts
+  onOpenContacts,
+  relayDeliveryNote = ''
 }: EncryptPanelProps) {
   const isSelfRecipient = selectedRecipient === SELF_RECIPIENT_ID;
   const isRecipientVerified = Boolean(selectedRecipientContact?.verifiedOutOfBand);
@@ -118,28 +120,35 @@ export function EncryptPanel({
   return (
     <div className="ws-tab-grid ws-tab-grid--encrypt ws-tab-grid--single fl-chat-grid">
       {cipherOutput ? (
-        <EncryptionPreviewStudio
-          senderName={activeDisplayName}
-          recipientName={previewRecipientName}
-          selectedMode={encryptMode}
-          cipherOutput={cipherOutput}
-          encryptCount={encryptCount}
-          encryptedAttachment={encryptedAttachment}
-          isFileEnvelope={isEncryptedFileEnvelope}
-          canNativeShareFile={canNativeShareFile}
-          onNativeShareFile={() => void onNativeShareFile()}
-          showCiphertext={showCiphertext}
-          onToggleCiphertext={onToggleCiphertext}
-          onNewEncrypt={onClearCipherResult}
-          copied={copied}
-          onCopy={onCopy}
-          onShareWhatsApp={onShareWhatsApp}
-          onShareGmail={onShareGmail}
-          cipherArchived={cipherArchived}
-          isSavingVaultEntry={isSavingVaultEntry}
-          onSaveEncryptedToVault={onSaveEncryptedToVault}
-          autoArchiveOnEncrypt={autoArchiveOnEncrypt}
-        />
+        <div className="fl-encrypt-result-wrap">
+          {relayDeliveryNote && (
+            <p className="fl-relay-delivery-note" role="status" aria-live="polite">
+              {relayDeliveryNote}
+            </p>
+          )}
+          <EncryptionPreviewStudio
+            senderName={activeDisplayName}
+            recipientName={previewRecipientName}
+            selectedMode={encryptMode}
+            cipherOutput={cipherOutput}
+            encryptCount={encryptCount}
+            encryptedAttachment={encryptedAttachment}
+            isFileEnvelope={isEncryptedFileEnvelope}
+            canNativeShareFile={canNativeShareFile}
+            onNativeShareFile={() => void onNativeShareFile()}
+            showCiphertext={showCiphertext}
+            onToggleCiphertext={onToggleCiphertext}
+            onNewEncrypt={onClearCipherResult}
+            copied={copied}
+            onCopy={onCopy}
+            onShareWhatsApp={onShareWhatsApp}
+            onShareGmail={onShareGmail}
+            cipherArchived={cipherArchived}
+            isSavingVaultEntry={isSavingVaultEntry}
+            onSaveEncryptedToVault={onSaveEncryptedToVault}
+            autoArchiveOnEncrypt={autoArchiveOnEncrypt}
+          />
+        </div>
       ) : (
         <div className="fl-chat-shell">
           <div className="fl-chat-header-bar">
