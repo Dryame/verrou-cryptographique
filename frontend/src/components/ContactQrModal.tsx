@@ -14,7 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { lireCarteContact, type CarteContact } from '../crypto/cryptoService';
-import { verifierIdentiteActive } from '../crypto/recoveryRegistry';
+import { isRegistryActive, verifierIdentiteActive } from '../crypto/recoveryRegistry';
 import { extractCardFromScannedPayload } from '../utils/magicLinks';
 import { sanitizeUiErrorMessage } from '../utils/uiMessages';
 import { UnifiedShareBar } from './BrandChrome';
@@ -466,7 +466,9 @@ function InviteConfirmDialog({
         setParsedCard(carte);
         setContactName(carte.prenom);
         try {
-          await verifierIdentiteActive(carte);
+          if (isRegistryActive()) {
+            await verifierIdentiteActive(carte);
+          }
           if (!cancelled) {
             setRegistryState('verified');
           }

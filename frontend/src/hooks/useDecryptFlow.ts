@@ -4,7 +4,7 @@ import {
   identifierEtDechiffrerDonnees,
   type ProfilLocal
 } from '../crypto/cryptoService';
-import { verifierIdentiteActive } from '../crypto/recoveryRegistry';
+import { isRegistryActive, verifierIdentiteActive } from '../crypto/recoveryRegistry';
 import {
   assertMessageNotReplayed,
   commitMessageSeenAtomically
@@ -168,7 +168,9 @@ export function useDecryptFlow({
       if (profil && sender.empreinte.toLowerCase() === profil.empreinte.toLowerCase()) {
         return;
       }
-      await verifierIdentiteActive(sender);
+      if (isRegistryActive()) {
+        await verifierIdentiteActive(sender);
+      }
     },
     [profil]
   );

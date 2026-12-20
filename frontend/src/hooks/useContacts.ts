@@ -5,7 +5,7 @@ import {
   saveStoredContact,
   setContactOutOfBandVerified
 } from '../crypto/contactsStore';
-import { verifierIdentiteActive } from '../crypto/recoveryRegistry';
+import { isRegistryActive, verifierIdentiteActive } from '../crypto/recoveryRegistry';
 import { subscribeTabEvents } from '../crypto/tabCoordination';
 import type { Contact } from '../types/workspace';
 
@@ -96,7 +96,9 @@ export function useContacts({
       throw new Error('Déverrouillez votre session avant d’ajouter un contact.');
     }
     const carte = await lireCarteContact(cardText.trim());
-    await verifierIdentiteActive(carte);
+    if (isRegistryActive()) {
+      await verifierIdentiteActive(carte);
+    }
     const contact: Contact = {
       id: `${Date.now()}-${carte.empreinte.slice(0, 8)}`,
       name: name.trim() || carte.prenom,

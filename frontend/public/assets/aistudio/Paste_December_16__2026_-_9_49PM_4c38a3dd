@@ -1,0 +1,485 @@
+idrissa_yameogo@LAPTOP-GQKVU7JJ:~/Mes_projets/Fasolock$ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+git status --short
+git add -A
+git commit -m "feat(ui): refonte onglet Contacts, boutons accueil compacts et barre latérale responsive"
+git pull --rebase origin "$BRANCH"
+git push -u origin "$BRANCH"
+ M .env.example
+ M .gitignore
+ D .vscode/settings.json
+ D backend/Dockerfile
+ M docker-compose.yml
+ D frontend/.env.example
+ D frontend/.gitignore
+ D frontend/README.md
+ D frontend/bun.lock
+ D frontend/index.html
+ D frontend/metadata.json
+ D frontend/package-lock.json
+ D frontend/package.json
+ D frontend/public/apple-touch-icon.png
+ D frontend/public/assets/aistudio/chiffrement_14549487.png
+ D frontend/public/assets/aistudio/connex_21e8a246.png
+ D frontend/public/assets/aistudio/dechiffrement_a194ac21.png
+ D frontend/public/assets/aistudio/questions_46fabb2c.png
+ D frontend/public/favicon.svg
+ D frontend/public/icons.svg
+ D frontend/public/images/Logo.png
+ D frontend/public/images/accueil.png
+ D frontend/public/images/chiffrement.png
+ D frontend/public/images/coffre.png
+ D frontend/public/images/connexion.png
+ D frontend/public/images/contacts.png
+ D frontend/public/images/dechiffrement.png
+ D frontend/public/images/profil.png
+ D frontend/public/pwa-192x192.png
+ D frontend/public/pwa-512x512.png
+ D frontend/public/pwa-maskable-512x512.png
+ D frontend/server.ts
+ D frontend/src/App.css
+ D frontend/src/App.tsx
+ D frontend/src/assets/connex_21e8a246.png
+ D frontend/src/assets/hero.png
+ D frontend/src/assets/react.svg
+ D frontend/src/assets/vite.svg
+ D frontend/src/components/AuthSplitScreen.tsx
+ D frontend/src/components/BackupRecoveryModal.tsx
+ D frontend/src/components/BrandChrome.tsx
+ D frontend/src/components/ContactQrModal.tsx
+ D frontend/src/components/ContactsPanel.tsx
+ D frontend/src/components/DecryptPanel.tsx
+ D frontend/src/components/EncryptPanel.tsx
+ D frontend/src/components/EncryptionPreviewStudio.tsx
+ D frontend/src/components/HelpSupportPanel.tsx
+ D frontend/src/components/HomePage.tsx
+ D frontend/src/components/OfflineIndicator.tsx
+ D frontend/src/components/PWAInstallButton.tsx
+ D frontend/src/components/ResilientImage.tsx
+ D frontend/src/components/SecurityArtworks.tsx
+ D frontend/src/components/SettingsPanel.tsx
+ D frontend/src/components/VaultPanel.tsx
+ D frontend/src/components/WorkspaceDialogs.tsx
+ D frontend/src/components/WorkspaceLayout.tsx
+ D frontend/src/crypto/__tests__/phase2_vlk3_and_registry.test.ts
+ D frontend/src/crypto/__tests__/phase3_hardening_and_sas.test.ts
+ D frontend/src/crypto/__tests__/phase4_backup_rotation_anchor.test.ts
+ D frontend/src/crypto/backupRegistry.ts
+ D frontend/src/crypto/backupService.ts
+ D frontend/src/crypto/contactsStore.ts
+ D frontend/src/crypto/cryptoService.ts
+ D frontend/src/crypto/identityStore.ts
+ D frontend/src/crypto/recoveryKit.ts
+ D frontend/src/crypto/recoveryRegistry.ts
+ D frontend/src/crypto/sessionMemory.ts
+ D frontend/src/crypto/sodium.ts
+ D frontend/src/crypto/tabCoordination.ts
+ D frontend/src/crypto/vaultDatabaseV2.ts
+ D frontend/src/crypto/vaultStore.ts
+ D frontend/src/crypto/vlkStream.ts
+ D frontend/src/crypto/vlkWorker.ts
+ D frontend/src/crypto/vlkWorkerClient.ts
+ D frontend/src/data/landingContent.ts
+ D frontend/src/data/settingsStore.ts
+ D frontend/src/data/workspaceNavigation.ts
+ D frontend/src/hooks/useAuthSession.ts
+ D frontend/src/hooks/useContacts.ts
+ D frontend/src/hooks/useDecryptFlow.ts
+ D frontend/src/hooks/useEncryptFlow.ts
+ D frontend/src/hooks/useOnlineStatus.ts
+ D frontend/src/hooks/usePWAInstall.ts
+ D frontend/src/hooks/useVault.ts
+ D frontend/src/index.css
+ D frontend/src/main.tsx
+ D frontend/src/security/csp.ts
+ D frontend/src/security/trustedTypes.ts
+ D frontend/src/types/workspace.ts
+ D frontend/src/utils/filePreview.ts
+ D frontend/src/utils/magicLinks.ts
+ D frontend/src/utils/uiMessages.ts
+ D frontend/tsconfig.json
+ D frontend/vite.config.ts
+ M package-lock.json
+ D replacements.txt
+ M scripts/test_e2e.sh
+?? .aistudio/
+?? bun.lock
+?? index.html
+?? metadata.json
+?? package.json
+?? public/
+?? server.ts
+?? src/
+?? tsconfig.json
+?? vite.config.ts
+[main 20ee9ea] feat(ui): refonte onglet Contacts, boutons accueil compacts et barre latérale responsive
+ 357 files changed, 14700 insertions(+), 9589 deletions(-)
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_498_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_498_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_498_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_530_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_530_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_3.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_4.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_5.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_6.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_641_media_7.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_688_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_688_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_725_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_725_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.system_generated/logs/media/step_725_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.tempmediaStorage/media_1fea6c4b123e742c01e6a0de156da4ac.jpg
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.tempmediaStorage/media_8be7c8bd2d2a31741bdde27072caee7a.png
+ create mode 100644 .aistudio/artifacts/brain/1bffe525-8d51-49f8-bf5b-3c0bba9ca9f6/.tempmediaStorage/media_f65c99c85b3631292bcf54520a392bef.jpg
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_573_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_575_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_577_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_579_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_610_media_0.md
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_719_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_721_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_811_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.system_generated/logs/media/step_980_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.tempmediaStorage/media_1796913182997_c41a4236.jpg
+ create mode 100644 .aistudio/artifacts/brain/2caae089-7b73-4adb-bd8c-6e7b39f29a95/.tempmediaStorage/media_1796913204737_a3a925d2.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_172_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_172_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_172_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_202_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_264_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_351_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_382_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_78_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_78_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.system_generated/logs/media/step_78_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471955420_cbb8086e.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471955961_b83003e1.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471956768_3dce0533.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471958970_96e3350e.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471968036_f561ae3e.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471968383_7b9c0895.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796471968828_dc5e473f.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796476728899_82822434.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796477609759_3c89d9f3.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796477610695_c8d6e98c.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796477610825_c23ce9ad.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796481729822_c2e83e9a.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796481730639_250b3ab1.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796481731975_a1db0e5c.jpg
+ create mode 100644 .aistudio/artifacts/brain/36c0ee11-70d6-4998-be69-c658395973ca/.tempmediaStorage/media_1796481732698_fc96d0cb.jpg
+ create mode 100644 .aistudio/artifacts/brain/4768728c-92da-48de-8d08-05a202d6634a/.system_generated/logs/media/step_1005_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4768728c-92da-48de-8d08-05a202d6634a/.system_generated/logs/media/step_696_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4768728c-92da-48de-8d08-05a202d6634a/.system_generated/logs/media/step_928_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_601_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_760_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_768_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_777_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_781_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_866_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.system_generated/logs/media/step_917_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796814319506_7513cfa4.jpg
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796814319935_3317d348.jpg
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796814354399_6cddfb26.jpg
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796814355133_1cbb0601.jpg
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796816849251_e523d5e9.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796817114715_ea9b7ad1.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796817432742_7fef3a08.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796817818997_bbb4bc57.png
+ create mode 100644 .aistudio/artifacts/brain/4b82f062-cd24-475b-9785-77764d703305/.tempmediaStorage/media_1796828033790_63fc4230.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_507_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_509_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_511_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_513_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_515_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_540_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_542_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_542_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_544_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_544_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_546_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_548_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_548_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_548_media_2.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_580_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_582_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_612_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_665_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_806_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_831_media_0.png
+ rename frontend/public/images/Logo.png => .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.system_generated/logs/media/step_877_media_0.png (100%)
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796562487395_805e6e6d.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796568020694_0b2f7d00.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796568020700_23a756b5.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571858056_29d21884.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571858421_f2d940e0.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571859364_36d04d38.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571873146_601cb231.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571874183_a8bb08d3.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796571874501_4a47863c.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796573318765_f708bf10.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796573319733_46d643a9.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796573321044_3a0c768c.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796573321739_d74c2994.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796578121951_f9a5a790.jpg
+ create mode 100644 .aistudio/artifacts/brain/5227727c-3b46-45af-b579-49d1e8a673c8/.tempmediaStorage/media_1796579301369_23d36546.jpg
+ create mode 100644 .aistudio/artifacts/brain/6013609d-6be4-4bc1-be38-722a238330ed/.system_generated/logs/media/step_712_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/6013609d-6be4-4bc1-be38-722a238330ed/.system_generated/logs/media/step_720_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/6013609d-6be4-4bc1-be38-722a238330ed/.system_generated/logs/media/step_737_media_0.png
+ rename frontend/public/assets/aistudio/connex_21e8a246.png => .aistudio/artifacts/brain/6013609d-6be4-4bc1-be38-722a238330ed/.system_generated/logs/media/step_737_media_1.png (100%)
+ create mode 100644 .aistudio/artifacts/brain/6013609d-6be4-4bc1-be38-722a238330ed/.system_generated/logs/media/step_848_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_1169_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_1176_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_526_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_643_media_0.png
+ rename frontend/public/assets/aistudio/questions_46fabb2c.png => .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_643_media_1.png (100%)
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_713_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_722_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_730_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_732_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_734_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_802_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_850_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_899_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_899_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_917_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_974_media_0.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.system_generated/logs/media/step_974_media_1.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796678151230_b7d39363.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728246401_b63a66df.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728247430_422e172a.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728247872_6960fca0.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728304112_c562b932.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728304469_2538ef71.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728332153_980a10ff.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728332581_51aea760.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728333627_af691686.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796728333966_e759e4b1.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796729392717_ebdccd5a.png
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796729752992_d7dc1acb.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796729776679_3c57ea35.jpg
+ create mode 100644 .aistudio/artifacts/brain/f99594a8-4b6d-48f7-8697-97f59865e79d/.tempmediaStorage/media_1796729777118_2f1cae5f.jpg
+ delete mode 100644 .vscode/settings.json
+ delete mode 100644 backend/Dockerfile
+ rename frontend/bun.lock => bun.lock (100%)
+ delete mode 100644 frontend/.env.example
+ delete mode 100644 frontend/.gitignore
+ delete mode 100644 frontend/README.md
+ delete mode 100644 frontend/package-lock.json
+ delete mode 100644 frontend/public/favicon.svg
+ delete mode 100644 frontend/src/App.tsx
+ delete mode 100644 frontend/src/components/EncryptionPreviewStudio.tsx
+ rename frontend/index.html => index.html (100%)
+ rename frontend/metadata.json => metadata.json (100%)
+ rename frontend/package.json => package.json (100%)
+ rename {frontend/public => public}/apple-touch-icon.png (100%)
+ create mode 100644 public/assets/aistudio/Capture_d__cran_2026-12-12_090252_807c6973.png
+ create mode 100644 public/assets/aistudio/Capture_d__cran_2026-12-12_090259_3fe24230.png
+ create mode 100644 public/assets/aistudio/Connexion_s_curis_e___Fasolock_04e9e4d5.png
+ create mode 100644 public/assets/aistudio/FASOLOCK___souverainet__num_rique_au_Burkina_Faso_6d280c32.png
+ create mode 100644 public/assets/aistudio/Interface_Contacts_FasoLock_s_curis_e_7e319321.png
+ create mode 100644 public/assets/aistudio/Interface_FasoLock___chiffrement_et_d_chiffrement_s_curis__1cdfa361.png
+ create mode 100644 public/assets/aistudio/Logo_87a41d28.png
+ create mode 100644 public/assets/aistudio/Paste_December_09__2026_-_11_45AM_f8a3c7c7
+ create mode 100644 public/assets/aistudio/Plan_de_Correction_Verrou_Cryptographique_6c65796e.md
+ create mode 100644 public/assets/aistudio/Tableau_de_bord_s_curis__FasoLock_en_fran_ais_09147b34.png
+ create mode 100644 public/assets/aistudio/Tableau_de_chiffrement_s_curis__FASOLOCK_30bee9df.png
+ create mode 100644 public/assets/aistudio/Tableau_de_d_chiffrement_FasoLock_f4a6fe29.png
+ rename {frontend/public => public}/assets/aistudio/chiffrement_14549487.png (100%)
+ create mode 100644 public/assets/aistudio/compte_38e33d08.png
+ rename {frontend/src/assets => public/assets/aistudio}/connex_21e8a246.png (100%)
+ create mode 100644 public/assets/aistudio/connexion_ea515142.png
+ rename {frontend/public => public}/assets/aistudio/dechiffrement_a194ac21.png (100%)
+ create mode 100644 public/assets/aistudio/image_035ef29e.png
+ create mode 100644 public/assets/aistudio/image_064ce565.png
+ create mode 100644 public/assets/aistudio/image_06d09d78.png
+ create mode 100644 public/assets/aistudio/image_0817f2ac.png
+ create mode 100644 public/assets/aistudio/image_0c653f0d.png
+ create mode 100644 public/assets/aistudio/image_0d99d1b0.png
+ create mode 100644 public/assets/aistudio/image_103db27d.png
+ create mode 100644 public/assets/aistudio/image_131dd380.png
+ create mode 100644 public/assets/aistudio/image_1c17b6ab.png
+ create mode 100644 public/assets/aistudio/image_1eeb7a7b.png
+ create mode 100644 public/assets/aistudio/image_1efe7f53.png
+ create mode 100644 public/assets/aistudio/image_20f5d62f.png
+ create mode 100644 public/assets/aistudio/image_23972f25.png
+ create mode 100644 public/assets/aistudio/image_23e42398.png
+ create mode 100644 public/assets/aistudio/image_2a035c61.png
+ create mode 100644 public/assets/aistudio/image_32e81ce4.png
+ create mode 100644 public/assets/aistudio/image_3d120be4.png
+ create mode 100644 public/assets/aistudio/image_3d747151.png
+ create mode 100644 public/assets/aistudio/image_3d99da67.png
+ create mode 100644 public/assets/aistudio/image_3eef847c.png
+ create mode 100644 public/assets/aistudio/image_43a055c4.png
+ create mode 100644 public/assets/aistudio/image_4630fe26.png
+ create mode 100644 public/assets/aistudio/image_46ed84cf.png
+ create mode 100644 public/assets/aistudio/image_48a286fe.png
+ create mode 100644 public/assets/aistudio/image_496fdb0c.png
+ create mode 100644 public/assets/aistudio/image_499f81be.png
+ create mode 100644 public/assets/aistudio/image_503eaa72.png
+ create mode 100644 public/assets/aistudio/image_558eae8a.png
+ create mode 100644 public/assets/aistudio/image_57aa85ac.png
+ create mode 100644 public/assets/aistudio/image_5c1c8877.png
+ create mode 100644 public/assets/aistudio/image_61d57fab.png
+ create mode 100644 public/assets/aistudio/image_624af7b9.png
+ create mode 100644 public/assets/aistudio/image_657f0815.png
+ create mode 100644 public/assets/aistudio/image_65d9f6de.png
+ create mode 100644 public/assets/aistudio/image_6720e78b.png
+ create mode 100644 public/assets/aistudio/image_68f14420.png
+ create mode 100644 public/assets/aistudio/image_6e0a6e25.png
+ create mode 100644 public/assets/aistudio/image_6f1ee18c.png
+ create mode 100644 public/assets/aistudio/image_72e7930b.png
+ create mode 100644 public/assets/aistudio/image_75b0ea91.png
+ create mode 100644 public/assets/aistudio/image_77f3d7b4.png
+ create mode 100644 public/assets/aistudio/image_79d1e423.png
+ create mode 100644 public/assets/aistudio/image_8183c31c.png
+ create mode 100644 public/assets/aistudio/image_84b9a5ae.png
+ create mode 100644 public/assets/aistudio/image_871be3e2.png
+ create mode 100644 public/assets/aistudio/image_874fd831.png
+ create mode 100644 public/assets/aistudio/image_890281b3.png
+ create mode 100644 public/assets/aistudio/image_8af936ad.png
+ create mode 100644 public/assets/aistudio/image_8be7c8bd.png
+ create mode 100644 public/assets/aistudio/image_8d3cdfdd.png
+ create mode 100644 public/assets/aistudio/image_98e8e456.png
+ create mode 100644 public/assets/aistudio/image_99a94684.png
+ create mode 100644 public/assets/aistudio/image_9b313cd3.png
+ create mode 100644 public/assets/aistudio/image_9f69936f.png
+ create mode 100644 public/assets/aistudio/image_a0218f74.png
+ create mode 100644 public/assets/aistudio/image_a08d322d.png
+ create mode 100644 public/assets/aistudio/image_a1e55212.png
+ create mode 100644 public/assets/aistudio/image_a28f944a.png
+ create mode 100644 public/assets/aistudio/image_a8236dd9.png
+ create mode 100644 public/assets/aistudio/image_aae813ce.png
+ create mode 100644 public/assets/aistudio/image_ae3bbbb6.png
+ create mode 100644 public/assets/aistudio/image_aed9c2c4.png
+ create mode 100644 public/assets/aistudio/image_af507dd6.png
+ create mode 100644 public/assets/aistudio/image_af7b7fbb.png
+ create mode 100644 public/assets/aistudio/image_b0d18496.png
+ create mode 100644 public/assets/aistudio/image_b331a3b1.png
+ create mode 100644 public/assets/aistudio/image_b5549156.png
+ create mode 100644 public/assets/aistudio/image_b81fb886.png
+ create mode 100644 public/assets/aistudio/image_b8e32ed9.png
+ create mode 100644 public/assets/aistudio/image_b9f3cde6.png
+ create mode 100644 public/assets/aistudio/image_be3c8bf1.png
+ create mode 100644 public/assets/aistudio/image_bf86bd8f.png
+ create mode 100644 public/assets/aistudio/image_c0e64cb2.png
+ create mode 100644 public/assets/aistudio/image_c59ac9d7.png
+ create mode 100644 public/assets/aistudio/image_c7d017eb.png
+ create mode 100644 public/assets/aistudio/image_ca4da9c1.png
+ create mode 100644 public/assets/aistudio/image_cb9d1e4c.png
+ create mode 100644 public/assets/aistudio/image_ce60b8b4.png
+ create mode 100644 public/assets/aistudio/image_cecc649a.png
+ create mode 100644 public/assets/aistudio/image_cf061b9d.png
+ create mode 100644 public/assets/aistudio/image_d39c10bd.png
+ create mode 100644 public/assets/aistudio/image_d920d9d6.png
+ create mode 100644 public/assets/aistudio/image_d95798e2.png
+ create mode 100644 public/assets/aistudio/image_d9c19992.png
+ create mode 100644 public/assets/aistudio/image_db305e82.png
+ create mode 100644 public/assets/aistudio/image_dd0563d3.png
+ create mode 100644 public/assets/aistudio/image_e72380ee.png
+ create mode 100644 public/assets/aistudio/image_e732341a.png
+ create mode 100644 public/assets/aistudio/image_e92c3e67.png
+ create mode 100644 public/assets/aistudio/image_f4e3a4f1.png
+ create mode 100644 public/assets/aistudio/image_f8e732f6.png
+ create mode 100644 public/assets/aistudio/questions_46fabb2c.png
+ create mode 100644 public/favicon.svg
+ rename {frontend/public => public}/icons.svg (100%)
+ create mode 100644 public/images/Logo.png
+ rename {frontend/public => public}/images/accueil.png (100%)
+ rename {frontend/public => public}/images/chiffrement.png (100%)
+ rename {frontend/public => public}/images/coffre.png (100%)
+ rename {frontend/public => public}/images/connexion.png (100%)
+ rename {frontend/public => public}/images/contacts.png (100%)
+ rename {frontend/public => public}/images/dechiffrement.png (100%)
+ rename {frontend/public => public}/images/profil.png (100%)
+ rename {frontend/public => public}/pwa-192x192.png (100%)
+ rename {frontend/public => public}/pwa-512x512.png (100%)
+ rename {frontend/public => public}/pwa-maskable-512x512.png (100%)
+ delete mode 100644 replacements.txt
+ mode change 100755 => 100644 scripts/test_e2e.sh
+ rename frontend/server.ts => server.ts (100%)
+ rename {frontend/src => src}/App.css (100%)
+ create mode 100644 src/App.tsx
+ create mode 100644 src/assets/connex_21e8a246.png
+ rename {frontend/src => src}/assets/hero.png (100%)
+ create mode 100644 src/assets/images/hero_fasolock_bg_1797074879059.jpg
+ create mode 100644 src/assets/images/hero_fasolock_clean_1797452549805.jpg
+ rename {frontend/src => src}/assets/react.svg (100%)
+ rename {frontend/src => src}/assets/vite.svg (100%)
+ rename {frontend/src => src}/components/AuthSplitScreen.tsx (77%)
+ rename {frontend/src => src}/components/BackupRecoveryModal.tsx (100%)
+ rename {frontend/src => src}/components/BrandChrome.tsx (51%)
+ rename {frontend/src => src}/components/ContactQrModal.tsx (100%)
+ rename {frontend/src => src}/components/ContactsPanel.tsx (61%)
+ rename {frontend/src => src}/components/DecryptPanel.tsx (83%)
+ rename {frontend/src => src}/components/EncryptPanel.tsx (68%)
+ create mode 100644 src/components/EncryptionPreviewStudio.tsx
+ rename {frontend/src => src}/components/HelpSupportPanel.tsx (78%)
+ rename {frontend/src => src}/components/HomePage.tsx (74%)
+ rename {frontend/src => src}/components/OfflineIndicator.tsx (100%)
+ create mode 100644 src/components/OnboardingChecklist.tsx
+ rename {frontend/src => src}/components/PWAInstallButton.tsx (100%)
+ rename {frontend/src => src}/components/ResilientImage.tsx (100%)
+ rename {frontend/src => src}/components/SecurityArtworks.tsx (100%)
+ rename {frontend/src => src}/components/SettingsPanel.tsx (77%)
+ rename {frontend/src => src}/components/VaultPanel.tsx (87%)
+ rename {frontend/src => src}/components/WorkspaceDialogs.tsx (100%)
+ rename {frontend/src => src}/components/WorkspaceLayout.tsx (87%)
+ rename {frontend/src => src}/crypto/__tests__/phase2_vlk3_and_registry.test.ts (100%)
+ rename {frontend/src => src}/crypto/__tests__/phase3_hardening_and_sas.test.ts (100%)
+ rename {frontend/src => src}/crypto/__tests__/phase4_backup_rotation_anchor.test.ts (100%)
+ rename {frontend/src => src}/crypto/backupRegistry.ts (100%)
+ rename {frontend/src => src}/crypto/backupService.ts (100%)
+ rename {frontend/src => src}/crypto/contactsStore.ts (100%)
+ rename {frontend/src => src}/crypto/cryptoService.ts (100%)
+ rename {frontend/src => src}/crypto/identityStore.ts (100%)
+ rename {frontend/src => src}/crypto/recoveryKit.ts (100%)
+ rename {frontend/src => src}/crypto/recoveryRegistry.ts (100%)
+ rename {frontend/src => src}/crypto/sessionMemory.ts (100%)
+ rename {frontend/src => src}/crypto/sodium.ts (100%)
+ rename {frontend/src => src}/crypto/tabCoordination.ts (100%)
+ rename {frontend/src => src}/crypto/vaultDatabaseV2.ts (100%)
+ rename {frontend/src => src}/crypto/vaultStore.ts (100%)
+ rename {frontend/src => src}/crypto/vlkStream.ts (100%)
+ rename {frontend/src => src}/crypto/vlkWorker.ts (100%)
+ rename {frontend/src => src}/crypto/vlkWorkerClient.ts (100%)
+ create mode 100644 src/crypto/webauthnPrf.ts
+ rename {frontend/src => src}/data/landingContent.ts (64%)
+ rename {frontend/src => src}/data/settingsStore.ts (85%)
+ rename {frontend/src => src}/data/workspaceNavigation.ts (63%)
+ rename {frontend/src => src}/hooks/useAuthSession.ts (87%)
+ rename {frontend/src => src}/hooks/useContacts.ts (100%)
+ rename {frontend/src => src}/hooks/useDecryptFlow.ts (95%)
+ rename {frontend/src => src}/hooks/useEncryptFlow.ts (90%)
+ rename {frontend/src => src}/hooks/useOnlineStatus.ts (100%)
+ rename {frontend/src => src}/hooks/usePWAInstall.ts (100%)
+ rename {frontend/src => src}/hooks/useVault.ts (100%)
+ rename {frontend/src => src}/index.css (86%)
+ rename {frontend/src => src}/main.tsx (100%)
+ rename {frontend/src => src}/security/csp.ts (100%)
+ rename {frontend/src => src}/security/trustedTypes.ts (100%)
+ rename {frontend/src => src}/types/workspace.ts (100%)
+ rename {frontend/src => src}/utils/filePreview.ts (100%)
+ rename {frontend/src => src}/utils/magicLinks.ts (100%)
+ rename {frontend/src => src}/utils/uiMessages.ts (100%)
+ rename frontend/tsconfig.json => tsconfig.json (100%)
+ rename frontend/vite.config.ts => vite.config.ts (85%)
+Enter passphrase for key '/home/idrissa_yameogo/.ssh/id_ed25519': 
+Enter passphrase for key '/home/idrissa_yameogo/.ssh/id_ed25519': 
+Enter passphrase for key '/home/idrissa_yameogo/.ssh/id_ed25519': 
+From github.com:Dryame/verrou-cryptographique
+ * branch            main       -> FETCH_HEAD
+Current branch main is up to date.
+Enter passphrase for key '/home/idrissa_yameogo/.ssh/id_ed25519': 
+Enumerating objects: 284, done.
+Counting objects: 100% (284/284), done.
+Delta compression using up to 4 threads
+Compressing objects: 100% (254/254), done.
+Writing objects: 100% (277/277), 41.52 MiB | 1.30 MiB/s, done.
+Total 277 (delta 2), reused 22 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (2/2), completed with 2 local objects.
+To github.com:Dryame/verrou-cryptographique.git
+   84f2b4c..20ee9ea  main -> main
+branch 'main' set up to track 'origin/main'.

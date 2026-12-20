@@ -270,9 +270,7 @@ select {
 /* Section 1: Hero plein arrière-plan étendu */
 .fl-hero {
   position: relative;
-  background:
-    radial-gradient(circle at 72% 48%, rgba(20, 128, 62, 0.42) 0%, transparent 48%),
-    linear-gradient(115deg, #021c0e 0%, #032914 55%, #021e0f 100%);
+  background-color: #021c0e;
   color: #ffffff;
   border-bottom: 4px solid #0b6d37;
   overflow: hidden;
@@ -280,16 +278,11 @@ select {
 
 .fl-hero-bg-media {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: auto;
-  width: min(100%, 1180px);
+  inset: 0;
+  width: 100%;
   height: 100%;
-  object-fit: contain;
-  object-position: right bottom;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000000 18%, #000000 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000000 18%, #000000 100%);
+  object-fit: cover;
+  object-position: right 62%;
   z-index: 0;
   pointer-events: none;
 }
@@ -299,10 +292,10 @@ select {
   inset: 0;
   background: linear-gradient(
     96deg,
-    rgba(2, 24, 12, 0.86) 0%,
-    rgba(2, 26, 13, 0.56) 36%,
-    rgba(2, 26, 13, 0.12) 60%,
-    rgba(2, 26, 13, 0) 78%
+    rgba(2, 24, 12, 0.72) 0%,
+    rgba(2, 26, 13, 0.34) 40%,
+    rgba(2, 26, 13, 0.05) 68%,
+    rgba(2, 26, 13, 0) 100%
   );
   z-index: 1;
   pointer-events: none;
@@ -313,10 +306,10 @@ select {
   z-index: 2;
   max-width: 1680px;
   margin: 0 auto;
-  padding: clamp(56px, 7.2vw, 96px) clamp(16px, 3.5vw, 48px);
+  padding: clamp(56px, 7vw, 96px) clamp(16px, 3.5vw, 48px);
   display: flex;
   align-items: center;
-  min-height: clamp(460px, 64vh, 620px);
+  min-height: clamp(480px, 46vw, 760px);
 }
 
 .fl-hero-copy {

@@ -17,7 +17,6 @@ import heroBgImage from '../assets/images/hero_fasolock_phone_clean_179767641066
 import { AppFooter, FasoLockLogo } from './BrandChrome';
 import { GoldMedallionIcon } from './GoldMedallionIcon';
 import { ResilientImage } from './ResilientImage';
-import { PWAInstallButton } from './PWAInstallButton';
 import { CHIFFREMENT_IMAGE_CANDIDATES } from '../data/workspaceNavigation';
 
 interface HomePageProps {
@@ -62,11 +61,6 @@ export function HomePage({ onOpenLogin }: HomePageProps) {
           </a>
 
           <div className="fl-header-actions">
-            <PWAInstallButton
-              showManualFallback
-              className="fl-btn-ghost fl-home-install-btn"
-              label="Installer"
-            />
             <button type="button" onClick={onOpenLogin} className="fl-btn-primary fl-header-login-btn">
               <Lock className="w-4 h-4" aria-hidden="true" />
               <span className="fl-label-desktop">Accéder à mon espace</span>

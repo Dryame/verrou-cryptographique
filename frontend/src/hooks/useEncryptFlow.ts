@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProfilLocal } from '../crypto/cryptoService';
-import { verifierIdentiteActive } from '../crypto/recoveryRegistry';
+import { isRegistryActive, verifierIdentiteActive } from '../crypto/recoveryRegistry';
 import { chiffrerFluxVLK3DansWorker } from '../crypto/vlkWorkerClient';
 import type { WorkspaceUserSettings } from '../data/settingsStore';
 import type { Contact, PreviewKind } from '../types/workspace';
@@ -280,7 +280,7 @@ export function useEncryptFlow({
     });
 
     try {
-      if (!isSelfRecipient) {
+      if (!isSelfRecipient && isRegistryActive()) {
         await verifierIdentiteActive(recipient);
       }
       const currentFile = attachedFile;
